@@ -5,3 +5,15 @@ data/*.db-shm
 data/*.db-wal
 .tools/
 vendor/
+
+# 运行时产物
+srv.log
+srv.err.log
+.pid
+*.tmp
+
+# 运行数据（复制即备份，但不进版本库）
+data/subhub.db
+data/geo_cache.json
+data/ip_cache.json
+out/

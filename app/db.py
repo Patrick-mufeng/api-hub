@@ -237,7 +237,12 @@ DEFAULTS = {
     # 评分权重
     "w_latency": "25", "w_speed": "25", "w_stability": "25", "w_unlock": "15", "w_purity": "10",
     # 收藏与清理
-    "auto_vault_streak": "3", "auto_vault_min_score": "0", "dead_purge_streak": "3",
+    # auto_vault_min_score 默认 0 时，任何连续活 3 轮的节点都会被自动收进收藏，
+    # 于是收藏库塞满低质节点、且收藏豁免清理 → 越积越多僵尸。
+    # 默认给个及格线（B 级下限 55），低于它的节点不自动进收藏。
+    "auto_vault_streak": "3", "auto_vault_min_score": "55", "dead_purge_streak": "3",
+    # 收藏节点连续掉线超过这个轮数就不再进订阅（仍保留在库里，复活后自动回来）
+    "fav_dead_limit": "3",
     # 告警
     "alert_min_alive": "20", "alert_drop_pct": "40", "alert_max_delay": "1200",
     "alert_source_fails": "2", "alert_fav_offline": "1",

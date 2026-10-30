@@ -184,7 +184,8 @@ function buildProbe(panel, banner) {
 
   const r3 = el('div');
   r3.appendChild(row('自动收藏阈值', '连续存活 N 轮自动转入收藏库。0 = 关闭', field('auto_vault_streak', { type: 'number', suffix: '轮' })));
-  r3.appendChild(row('自动收藏最低分', '分数低于此值不自动收藏。0 = 不限', field('auto_vault_min_score', { type: 'number', suffix: '分' })));
+  r3.appendChild(row('自动收藏最低分', '分数低于此值不自动收藏。0 = 不限（容易把低质节点收进收藏，建议 ≥ 55）', field('auto_vault_min_score', { type: 'number', suffix: '分' })));
+  r3.appendChild(row('收藏僵死上限', '收藏节点连续掉线超过 N 轮后不再进订阅（仍保留在库里，复活自动回归）。0 = 不限制', field('fav_dead_limit', { type: 'number', suffix: '轮' })));
   r3.appendChild(row('自动清理阈值', '连续失败 N 轮且未收藏则删除。0 = 关闭', field('dead_purge_streak', { type: 'number', suffix: '轮' })));
   panel.appendChild(card('收藏与清理', 'star', r3));
 }
@@ -198,7 +199,8 @@ function buildDeep(panel, banner) {
 
   const r1 = el('div');
   r1.appendChild(row('实测下载速度', '通过每个节点独立出口真实下载，算 Mbps', toggle('speed_enable')));
-  r1.appendChild(row('测速地址', '建议用大文件直链', field('speed_url', { placeholder: 'https://...' })));
+  r1.appendChild(row('测速地址', '建议用大文件直链。留空则用 Cloudflare 默认测速端点', field('speed_url', { placeholder: 'https://...' })));
+  r1.appendChild(row('采样大小', '下载够这么多字节即停止，换算 Mbps', field('speed_bytes', { type: 'number', suffix: '字节' })));
   r1.appendChild(row('单节点测速时长上限', '到时间即停止采样并结算', field('speed_timeout', { type: 'number', suffix: '秒' })));
   panel.appendChild(card('测速', 'speed', r1));
 

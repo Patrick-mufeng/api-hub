@@ -94,17 +94,64 @@ def fetch_feed(url: str) -> list[str]:
 
 
 # ---------------- 测活 ----------------
+def udp_ok(p: dict, timeout: float) -> bool:
+    """QUIC 类节点(hysteria2 / tuic)的连通性探测。
+
+    早期实现只做 getaddrinfo —— 域名能解析就算"TCP 存活"，等于把 DNS
+    可用性当成节点可用性，漏斗里的 tcp_count 被系统性高估。
+    这里改成真的发一个 UDP 包探一探：
+      - connected UDP socket 收到 ICMP port unreachable 会抛
+        ConnectionResetError → 端口关闭，判定死亡；
+      - 能收到回包 → 活着；
+      - 静默超时 → 中间可能过滤 ICMP，判为"可能活着"（放行，交给后面
+        mihomo 的真实延迟判定兜底）。
+    """
+    host = str(p.get("server") or "")
+    port = parser.clean_port(p.get("port"))
+    if not host or port <= 0:
+        return False
+    try:
+        infos = socket.getaddrinfo(host, port, 0, socket.SOCK_DGRAM)
+    except Exception:
+        return False
+    if not infos:
+        return False
+    fam, _, _, _, addr = infos[0]
+    s = None
+    try:
+        s = socket.socket(fam, socket.SOCK_DGRAM)
+        s.settimeout(max(0.8, min(timeout, 3.0)))
+        s.connect(addr)
+        s.send(b"\x00" * 64)
+        try:
+            s.recv(64)
+            return True
+        except (socket.timeout, TimeoutError):
+            # 无回包：可能被过滤 ICMP，放行交给深层判定
+            return True
+        except ConnectionResetError:
+            return False
+        except OSError:
+            return False
+    except ConnectionResetError:
+        return False
+    except Exception:
+        return False
+    finally:
+        if s is not None:
+            try:
+                s.close()
+            except Exception:
+                pass
+
+
 def tcp_ok(p: dict, timeout: float) -> bool:
     host = str(p.get("server") or "")
     port = parser.clean_port(p.get("port"))
     if not host or port <= 0:
         return False
     if p.get("type") in ("hysteria2", "tuic"):
-        try:
-            socket.getaddrinfo(host, port, 0, socket.SOCK_DGRAM)
-            return True
-        except Exception:
-            return False
+        return udp_ok(p, timeout)
     try:
         with socket.create_connection((host, port), timeout=timeout):
             return True
@@ -164,10 +211,9 @@ def _bisect_bad_proxy(proxies: list[dict], cfg: dict, ctx: Ctx, depth: int = 0) 
 
     mihomo 是「一个节点坏，整份配置就废」，必须自愈，否则一批归零。
     """
-    if len(proxies) <= 1 or depth > 10:
+    binary = find_mihomo(cfg.get("mihomo_binary", ""))
+    if not binary or not proxies or depth > 10:
         return []
-    half = len(proxies) // 2
-    left, right = proxies[:half], proxies[half:]
 
     # 用「只加载这一半」的方式试探：直接构造最小配置起进程，不跑探测
     def loadable(sub: list[dict]) -> bool:
@@ -183,7 +229,7 @@ def _bisect_bad_proxy(proxies: list[dict], cfg: dict, ctx: Ctx, depth: int = 0) 
                 "allow-lan": False, "mode": "global", "log-level": "silent",
                 "proxies": sub}, allow_unicode=True, sort_keys=False), encoding="utf-8")
             lg = open(w / "m.log", "w", encoding="utf-8", errors="replace")
-            pr = subprocess.Popen([find_mihomo(cfg.get("mihomo_binary", "")), "-d", str(w), "-f", str(f)],
+            pr = subprocess.Popen([binary, "-d", str(w), "-f", str(f)],
                                   stdout=lg, stderr=subprocess.STDOUT)
             sess = requests.Session()
             sess.trust_env = False
@@ -210,12 +256,19 @@ def _bisect_bad_proxy(proxies: list[dict], cfg: dict, ctx: Ctx, depth: int = 0) 
         finally:
             shutil.rmtree(w, ignore_errors=True)
 
+    # 返回「能成功加载的子集」。
+    # 注意：早期实现把递归结果当成"坏节点列表"去做差集，方向正好反了 ——
+    # 会把坏节点留下、把好节点剔掉，二分自愈反而越修越糟。
+    if len(proxies) == 1:
+        return list(proxies) if loadable(proxies) else []
+    half = len(proxies) // 2
+    left, right = proxies[:half], proxies[half:]
     if loadable(left):
-        # 左半没问题 → 坏的在右半
-        bad_right = _bisect_bad_proxy(right, cfg, ctx, depth + 1)
-        return left + [p for p in right if p not in bad_right]
-    bad_left = _bisect_bad_proxy(left, cfg, ctx, depth + 1)
-    return [p for p in left if p not in bad_left] + right
+        return left + _bisect_bad_proxy(right, cfg, ctx, depth + 1)
+    if loadable(right):
+        return _bisect_bad_proxy(left, cfg, ctx, depth + 1) + right
+    return (_bisect_bad_proxy(left, cfg, ctx, depth + 1)
+            + _bisect_bad_proxy(right, cfg, ctx, depth + 1))
 
 
 def mihomo_delays(proxies: list[dict], cfg: dict, ctx: Ctx) -> dict[str, int]:
@@ -497,8 +550,18 @@ def run_once(ctx: Ctx, trigger: str = "manual"):
     delays: dict[str, int] = {}
     if alive:
         ctx.set("probe", 0.44)
+        used_names: set[str] = set()
         for p in alive:
-            p["name"] = f"{p['type']}-{p['_fp'][:6]}"
+            # mihomo 是 name-keyed（/proxies/{name}/delay），名字必须全局唯一。
+            # 旧写法只取 fp[:6]（24 bit，同轮同名概率随规模上升），
+            # 一旦撞名会测错节点甚至让整份配置行为异常。
+            base = f"{p['type']}-{p['_fp'][:10]}"
+            name, n = base, 1
+            while name in used_names:
+                n += 1
+                name = f"{base}-{n}"
+            used_names.add(name)
+            p["name"] = name
         delays = mihomo_delays(alive, cfg, ctx)
         mx = int(cfg.get("max_delay", 3000))
         if delays:
@@ -561,8 +624,20 @@ def run_once(ctx: Ctx, trigger: str = "manual"):
                 row["unlock_json"] if row else "")
             ip_info = json.dumps(ipi, ensure_ascii=False) if ipi else (row["ip_info"] if row else "")
             checks = hist.get(fp, []) + [{"ok": 1, "delay": delay}]
-            stab = probe.stability_from_checks(checks) if len(checks) >= 4 else (
-                float(row["s_stability"]) if row and row["s_stability"] else 0.7)
+            # 稳定性必须"真测出来"才算数：样本不足时不编造 0.7（那会让新节点
+            # 带着假证据提高置信度，与「没测 ≠ 满分」的原则自相矛盾）。
+            # 沿用上一轮的实测值，没有就是 None → 不参与加权、压低置信度。
+            prev_stab = None
+            if row is not None and row["s_stability"] not in (None, ""):
+                try:
+                    v = float(row["s_stability"])
+                    prev_stab = v if v > 0 else None   # 0 表示"没测过"，不是"实测 0 分"
+                except Exception:
+                    prev_stab = None
+            if len(checks) >= 4:
+                stab = probe.stability_from_checks(checks)
+            else:
+                stab = prev_stab
 
             base = {"delay": delay, "speed": speed, "s_stability": stab,
                     "unlock_json": unlock_json, "ip_info": ip_info}
@@ -707,9 +782,13 @@ def start_run(run_id: int, ctx: Ctx, trigger: str = "manual", push=None):
         except Exception:
             pass
         with db.conn() as c:
-            c.execute("UPDATE runs SET finished=?,status=?,error=?,log=? WHERE id=?",
+            # 失败轮次也要把已经测出来的数字落库，否则 runs 里会残留上一轮的水位
+            c.execute("""UPDATE runs SET finished=?,status=?,error=?,log=?,
+                         raw_count=?,uniq_count=?,tcp_count=?,live_count=?,deep_count=?,score_avg=?
+                         WHERE id=?""",
                       (time.time(), "failed", str(e)[:500],
-                       "\n".join(ctx.lines) + "\n" + traceback.format_exc(), run_id))
+                       "\n".join(ctx.lines) + "\n" + traceback.format_exc(),
+                       ctx.raw, ctx.uniq, ctx.tcp, ctx.live, ctx.deep, ctx.score_avg, run_id))
             c.commit()
 
 

@@ -7,6 +7,7 @@ import json
 import re
 import threading
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import yaml
@@ -17,7 +18,47 @@ from pydantic import BaseModel
 from . import db, engine, notify, parser, scheduler
 
 ROOT = Path(__file__).resolve().parent.parent
-app = FastAPI(title="subhub", version="2.0", docs_url="/api/docs")
+
+
+def _reap_orphan_runs():
+    """清理上次进程异常退出时残留的 running 行。
+
+    跑批是在内存线程里跑的，进程一挂（被杀 / 崩溃 / 断电）线程就没了，
+    但 runs 表里的 status 会永远停在 'running'：
+      - 前端看到僵尸行会误判；
+      - check_alerts 找"上一轮 done"时被这些行隔开，环比判断失真。
+    启动时统一收尾成 'interrupted'。
+    """
+    try:
+        with db.conn() as c:
+            n = c.execute("""UPDATE runs SET status='interrupted', finished=?
+                             WHERE status='running'""",
+                          (time.time(),)).rowcount
+            c.commit()
+        if n:
+            print(f"[subhub] 清理了 {n} 条上次未正常结束的运行记录")
+    except Exception:
+        pass
+
+
+@asynccontextmanager
+async def lifespan(_app: "FastAPI"):
+    """启动/关闭钩子。
+
+    FastAPI 0.93+ 已把 @app.on_event("startup") 标记为 deprecated，
+    新版会直接抛 DeprecationWarning 并最终移除，改用 lifespan。
+    """
+    db.init()
+    _reap_orphan_runs()
+    _calc_ver()
+    SCHED.start()
+    try:
+        yield
+    finally:
+        SCHED.stop()
+
+
+app = FastAPI(title="subhub", version="2.0", docs_url="/api/docs", lifespan=lifespan)
 
 CTX: engine.Ctx | None = None
 WORKER: threading.Thread | None = None
@@ -70,11 +111,7 @@ def _schedule_runner(trigger: str) -> bool:
 SCHED.runner = _schedule_runner
 
 
-@app.on_event("startup")
-def _startup():
-    db.init()
-    _calc_ver()
-    SCHED.start()
+# 启动逻辑已迁到 lifespan（见文件顶部）
 
 
 # ---------------- models ----------------
@@ -326,7 +363,15 @@ def probe_single(fp: str):
     speed = d.get("speed", 0) or row["speed"]
     ip_info = json.dumps(d.get("ip_info") or {}, ensure_ascii=False)
     unlock = json.dumps(d.get("unlock") or {}, ensure_ascii=False)
-    base = {"delay": row["delay"], "speed": speed, "s_stability": row["s_stability"] or 0.7,
+    # 与跑批路径一致：稳定性没测出来就不编造 0.7，交给置信度压制
+    prev_stab = row["s_stability"] if row["s_stability"] not in (None, "") else None
+    try:
+        prev_stab = float(prev_stab) if prev_stab is not None else None
+    except Exception:
+        prev_stab = None
+    if prev_stab is not None and prev_stab <= 0:
+        prev_stab = None
+    base = {"delay": row["delay"], "speed": speed, "s_stability": prev_stab,
             "unlock_json": unlock, "ip_info": ip_info}
     score, sd = db.compute_score(base, cfg)
     with db.conn() as c:
@@ -387,6 +432,13 @@ def _token_nodes(tk: dict) -> list[dict]:
         rows = [dict(r) for r in c.execute(
             "SELECT * FROM nodes WHERE blocked=0 AND (dead_streak=0" +
             (" OR favorite=1" if tk["include_fav"] else "") + ")").fetchall()]
+    # include_fav 的语义是"收藏节点即使暂时掉线也保留在订阅里"，但连续多轮
+    # 僵死的收藏继续发出去只会污染客户端（当前库里 18 个收藏全部僵死 8~21 轮）。
+    # 超过阈值就当作死节点剔除，等它复活再自动回到订阅。
+    max_dead = int(db.get_settings().get("fav_dead_limit", "3") or 0)
+    max_dead = max(0, max_dead)
+    rows = [r for r in rows
+            if (r.get("dead_streak") or 0) == 0 or (r.get("dead_streak") or 0) <= max_dead]
     if tk.get("min_score"):
         rows = [r for r in rows if (r.get("score") or 0) >= tk["min_score"]]
     if tk.get("grades"):
@@ -464,10 +516,20 @@ def del_token(tid: str):
 # ---------------- 订阅输出 ----------------
 def _render(rows: list[dict], fmt: str) -> tuple[str, str]:
     proxies = [json.loads(r["proxy"]) for r in rows]
+    # 显示名（如 "US · 460d"）只有 4 位指纹前缀，规模一大就会撞名；
+    # 而 mihomo/clash 的配置是按 name 索引的，重名会让订阅者整份配置失效。
+    # 这里统一做一次保序去重：撞名的追加序号。
+    used: set[str] = set()
     for r, p in zip(rows, proxies):
-        p["name"] = r["name"]
+        base = r["name"] or r["fp"][:8]
         if r["favorite"]:
-            p["name"] = "★ " + p["name"]
+            base = "★ " + base
+        name, n = base, 1
+        while name in used:
+            n += 1
+            name = f"{base} #{n}"
+        used.add(name)
+        p["name"] = name
     if fmt == "base64":
         txt = "\n".join(filter(None, (parser.to_link(p) for p in proxies)))
         import base64

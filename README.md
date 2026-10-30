@@ -11,12 +11,21 @@
 
 ```bat
 cd D:\work_file\something\subhub
+start.bat          :: 带单实例保护，端口占用会直接提示而不是报 WinError 10048
+:: 或
 python run_server.py
 ```
 
 打开 <http://127.0.0.1:8770>
 
-依赖：`fastapi / uvicorn / requests / pyyaml`，节点真实测活需要 `bin/mihomo.exe`（已内置 v1.19.33）。
+依赖：`fastapi / uvicorn / pydantic / requests / pyyaml`（见 requirements.txt），
+节点真实测活需要 `bin/mihomo.exe`（已内置 v1.19.33）。
+
+停止：`stop.bat`。
+
+> 如果 `python run_server.py` 报 `ModuleNotFoundError: No module named 'fastapi'`，
+> 说明 fastapi 装在了 user-site（`%APPDATA%\Python\Python3xx\site-packages`）而当前
+> 环境拿不到该路径。用 `start.bat` 启动，或先 `pip install -r requirements.txt`。
 
 ---
 
@@ -69,6 +78,8 @@ score = 100 × Σ(wᵢ × normᵢ) / Σwᵢ × confidence
 - 权重在设置页可调，默认 `25 / 25 / 25 / 15 / 10`
 - **缺失维度不参与加权，但会按证据完整度下调置信度**（55%~100%）——
   只测了延迟的节点不会因为「没测速度所以不扣分」而虚高
+- 稳定性必须**真测出来**才计入：历史样本 < 4 次时该维度视为缺失（不编造默认值），
+  否则会重演「假证据抬高置信度」的老问题（实测假 0.7 能把置信度从 25% 抬到 50%）
 - 等级：S ≥ 85，A ≥ 70，B ≥ 55，C ≥ 40，D < 40
 
 ---
@@ -99,6 +110,12 @@ score = 100 × Σ(wᵢ × normᵢ) / Σwᵢ × confidence
 | 来源连续失败 | ≥ 2 轮 | warn |
 | 收藏节点掉线 | 任一 | warn |
 | 本轮运行失败 | 任一 | critical |
+
+**收藏与订阅的联动**：
+- 自动收藏有及格线（默认 `auto_vault_min_score = 55`）。设 0 会把低质节点也收进来，
+  而收藏又豁免自动清理 → 收藏库越积越多僵尸。
+- 收藏节点连续掉线超过 `fav_dead_limit`（默认 3 轮）后**不再进订阅**，
+  但仍保留在库里；一旦复活自动回到订阅。
 
 推送：Webhook（JSON），支持自定义模板占位符 `{title} {detail} {level} {time}`，
 可带 HMAC-SHA256 签名头 `X-Subhub-Signature`。同一规则有冷却窗口。
@@ -133,7 +150,24 @@ mihomo 是「一个 proxy 解析失败，整份配置作废」。所以：
 主事务持有写锁期间，告警写入另开连接会 `database is locked`。
 改为跑批期间告警只进内存队列，事务结束统一落库；同时 WAL + `busy_timeout=60000`。
 
-**3. 动画把内容卡在不可见**
+**3. mihomo 配置里的 name 必须唯一**
+mihomo / clash 的代理是**按 name 索引**的（`/proxies/{name}/delay`、
+策略组也是按 name 引用）。节点显示名只带 4~6 位指纹前缀，规模一大就会撞名，
+轻则测到别人的延迟，重则整份配置失效。所以两处都做了保序去重：
+跑批时用 `type + fp[:10]` 并兜底加序号，导出订阅时再统一去重一次。
+
+**4. 二进制/QUIC 节点不能只做 DNS 解析**
+hysteria2 / tuic 走 UDP，没有 TCP 握手可测。早期实现只做 `getaddrinfo`，
+等于把「域名能解析」当成「节点可用」，漏斗的 tcp_count 被系统性高估。
+现在改为真的发一个 UDP 包：收到回包或静默超时（ICMP 可能被过滤）→ 放行，
+收到 ICMP port unreachable → 判定死亡，最终仍由 mihomo 真实延迟兜底。
+
+**5. 进程异常退出会留下僵尸 running 行**
+跑批在内存线程里跑，进程一挂线程就没了，但 `runs.status` 会永远停在
+`running`，影响前端的运行状态判断和告警的环比计算。启动时会统一收尾成
+`interrupted`。
+
+**6. 动画把内容卡在不可见**
 GSAP 的 `from` 若因后台标签页节流没跑完，内容会一直 opacity:0。
 加了 1.6s 看门狗强制恢复可见，并支持 `?static` 参数完全关闭动效。
 
@@ -153,7 +187,7 @@ GSAP 的 `from` 若因后台标签页节流没跑完，内容会一直 opacity:0
 subhub/
 ├── app/
 │   ├── db.py          # schema / 迁移 / 评分模型
-│   ├── parser.py      # URI/YAML 解析与严格校验
+│   ├── parser.py      # URI/YAML 解析、严格校验、反序列化(to_link)
 │   ├── engine.py      # 采集 → 测活 → 深度探测 → 入库 → 告警
 │   ├── probe.py       # 每节点独立端口的测速/解锁/IP 情报
 │   ├── scheduler.py   # 定时调度器
@@ -165,9 +199,18 @@ subhub/
 │       ├── core.js    # 工具、图标、格式化
 │       ├── motion.js  # GSAP 动效系统（含降级）
 │       ├── ui.js      # 组件库（图表/抽屉/弹窗/命令面板）
+│       ├── link.js    # proxy dict → 分享链接（与 parser.to_link 对称）
 │       ├── shell.js   # 路由、轮询、调度状态
 │       └── pages/     # 8 个页面
 ├── bin/mihomo.exe
 ├── data/
-└── docs/PRD.md
+├── docs/PRD.md
+├── start.bat / stop.bat
+│
+├── collect.py         # ⚠️ v1 独立命令行采集器，与服务端无关
+├── config.yaml        # ⚠️ 只被 collect.py 读取，服务端配置在数据库里
+└── out/               # ⚠️ collect.py 的输出目录，服务端不写这里
 ```
+
+> **配置在哪里改？** 服务端的一切参数都在「设置」页 → 写入 `data/subhub.db` 的
+> `settings` 表。`config.yaml` 是 v1 命令行脚本的配置，改它不影响服务端。

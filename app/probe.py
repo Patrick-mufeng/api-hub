@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import shutil
 import subprocess
 import tempfile
@@ -92,7 +93,20 @@ def _save_ip_cache(cache: dict):
 
 
 def _measure_speed(s: requests.Session, port: int, cfg: dict) -> float:
-    url = cfg.get("speed_url") or "https://speed.cloudflare.com/__down?bytes=2000000"
+    # speed_bytes 以前是个"存在但没人读"的配置项：URL 里硬编码 2MB，
+    # 下载上限又写死 40MB，两头都对不上。这里统一由它决定
+    # （默认 2MB，夹在 256KB~64MB 之间，防止设错把一轮跑飞）。
+    try:
+        sample = int(cfg.get("speed_bytes", 2000000) or 2000000)
+    except Exception:
+        sample = 2000000
+    sample = max(256 * 1024, min(sample, 64 * 1024 * 1024))
+    url = (cfg.get("speed_url") or "").strip()
+    if not url:
+        url = f"https://speed.cloudflare.com/__down?bytes={sample}"
+    elif "speed.cloudflare.com" in url and "bytes=" in url:
+        # 用的是默认测速端点时，让 URL 里的采样大小跟随设置
+        url = re.sub(r"bytes=\d+", f"bytes={sample}", url)
     budget = float(cfg.get("speed_timeout", 15) or 15)
     px = {"http": f"http://127.0.0.1:{port}", "https": f"http://127.0.0.1:{port}"}
     t0 = time.time()
@@ -105,7 +119,7 @@ def _measure_speed(s: requests.Session, port: int, cfg: dict) -> float:
                 got += len(chunk)
                 if time.time() - t0 >= budget:
                     break
-                if got >= 40 * 1024 * 1024:  # 上限 40MB，避免跑飞
+                if got >= sample:      # 采够设定字节数就停
                     break
     except Exception:
         return 0.0
@@ -186,9 +200,14 @@ class _Mihomo:
         for i, p in enumerate(proxies):
             listeners.append({"name": f"L{i}", "type": "http",
                               "port": self.base_port + i + 1, "proxy": p["name"]})
+        self.control_port = self.base_port - 1
         self.cfg = {
             "mixed-port": self.base_port, "allow-lan": False, "mode": "global",
             "log-level": "silent", "ipv6": False,
+            # 必须显式声明控制端口：就绪判定要打 /version，
+            # 以前打的是 mixed-port（代理端口）而不是 controller，
+            # 探活等于靠"连上了就算 ready"，非常不可靠。
+            "external-controller": f"127.0.0.1:{self.control_port}",
             "proxies": proxies, "listeners": listeners,
         }
         self.work = Path(tempfile.mkdtemp(prefix="subhub-deep-"))
@@ -207,12 +226,15 @@ class _Mihomo:
         self.proc = subprocess.Popen([binary, "-d", str(self.work), "-f", str(f)],
                                      stdout=self._log, stderr=subprocess.STDOUT)
         s = _session()
+        self.ready = False
         for _ in range(60):
             if self.proc.poll() is not None:
                 break
             try:
-                s.get(f"http://127.0.0.1:{self.base_port}/version", timeout=7)
-                break
+                r = s.get(f"http://127.0.0.1:{self.control_port}/version", timeout=7)
+                if r.status_code == 200:
+                    self.ready = True
+                    break
             except Exception:
                 time.sleep(0.2)
         return self
@@ -262,6 +284,10 @@ def deep_probe(items: list[dict], cfg: dict, log=lambda m: None,
 
     try:
         with _Mihomo(proxies, binary=binary) as mh:
+            if not getattr(mh, "ready", False):
+                # 起不来就直接放弃，别对着一堆死端口发 40 个请求白等几分钟
+                log("深度探测：mihomo 未能就绪，跳过本轮（检查节点配置或 mihomo 路径）")
+                return out
             log(f"深度探测启动：{len(proxies)} 个节点，独立监听 {mh.base_port + 1}-{mh.base_port + len(proxies)}")
 
             def work(i: int, name: str):
@@ -269,7 +295,8 @@ def deep_probe(items: list[dict], cfg: dict, log=lambda m: None,
                 port = mh.port_for(i)
                 s = _session()
                 res = {"speed": 0.0, "ip_info": {}, "unlock": {}, "ok": False}
-                if purity_on or True:
+                if purity_on:
+                    # 出口 IP 是纯净度维度的输入，关掉就别白跑一趟网络
                     res["ip_info"] = {"ip": _exit_ip(s, port)}
                 if speed_on:
                     res["speed"] = _measure_speed(s, port, cfg)

@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-一级订阅采集器 (First-Hand Sub Collector)
+一级订阅采集器 (First-Hand Sub Collector) —— v1 遗留的【独立命令行脚本】
+
+⚠️ 与服务端无关：app/ 下是另一套完整实现（数据库 / 评分 / 深度探测 / 告警 / WebUI）。
+   两者互不引用；本脚本只把结果写进 out/，不碰 data/subhub.db。
+   保留它是为了让 config.yaml + 命令行单独跑这条路还能用。
+
 直接对接源头:Telegram 频道预览页 + 原始订阅源,跳过一切二手聚合仓库。
 流程: 采集 -> 解析 -> 去重 -> TCP筛选 -> mihomo 真实延迟 -> 导出
 """
