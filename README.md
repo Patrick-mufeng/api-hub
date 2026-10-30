@@ -11,9 +11,9 @@
 
 ```bat
 cd D:\work_file\something\subhub
-start.bat          :: 带单实例保护，端口占用会直接提示而不是报 WinError 10048
-:: 或
-python run_server.py
+start.bat             :: 启动（自动检查环境、缺依赖会询问是否安装）
+start.bat /check      :: 只做环境自检，不启动
+stop.bat              :: 停止
 ```
 
 打开 <http://127.0.0.1:8770>
@@ -21,11 +21,30 @@ python run_server.py
 依赖：`fastapi / uvicorn / pydantic / requests / pyyaml`（见 requirements.txt），
 节点真实测活需要 `bin/mihomo.exe`（已内置 v1.19.33）。
 
-停止：`stop.bat`。
+`start.bat` 会依次检查：Python 是否可用 → 依赖是否齐全（缺了可一键装）→
+8770 端口是否被占用（避免 WinError 10048）→ mihomo 是否存在 → 数据目录。
+任何一步不过都会给出具体的中文提示，不会一闪而过。
 
-> 如果 `python run_server.py` 报 `ModuleNotFoundError: No module named 'fastapi'`，
-> 说明 fastapi 装在了 user-site（`%APPDATA%\Python\Python3xx\site-packages`）而当前
-> 环境拿不到该路径。用 `start.bat` 启动，或先 `pip install -r requirements.txt`。
+### 关于 Windows 中文乱码
+
+这是 `.bat` 最容易翻车的地方，脚本里做了三件事，都经过实测：
+
+1. **文件存为 UTF-8 无 BOM**。带 BOM 时 cmd 会把 BOM 当命令首字节 echo 出来，
+   还会吞掉文件最后一行。
+2. **头部纯 ASCII + 自重启**。cmd 是按**字节偏移**读 `.bat` 的，一旦 `chcp 65001`
+   之后再读文件，中文从 2 字节变 3 字节，偏移量立刻错位，后续行被截断成半句，
+   于是报 `'xxx' 不是内部或外部命令`。所以脚本第一遍只跑 ASCII 头部，
+   切完代码页后重新执行自己，第二遍从头读才对齐。
+   > 改脚本时注意：`:main` 之前**不能出现任何中文**。
+3. **`PYTHONIOENCODING=utf-8` + `PYTHONUTF8=1`**。实测 Python 3.14 即使在
+   `chcp 65001` 下 `sys.stdout.encoding` 仍是 gbk —— 只切代码页不设这个，
+   服务端所有中文日志在控制台里照样是乱码。
+
+另外 `setlocal DisableDelayedExpansion` 是必需的：中文和 `!` 在延迟展开下会被吞掉。
+
+> 若 `python run_server.py` 报 `ModuleNotFoundError: No module named 'fastapi'`，
+> 说明包装在了 user-site（`%APPDATA%\Python\Python3xx\site-packages`）而当前环境
+> 拿不到该路径。`start.bat` 会自动检测并注入，也可先 `pip install -r requirements.txt`。
 
 ---
 
