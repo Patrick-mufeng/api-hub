@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>subhub · 前端重构提案 ×5</title>
+<style>
+@font-face{font-family:IT;src:url(/assets/fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:JB;src:url(/assets/fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800;font-display:swap}
+@font-face{font-family:SG;src:url(/assets/fonts/space-grotesk-latin-wght-normal.woff2) format("woff2");font-weight:300 700;font-display:swap}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0B0D11;color:#C9D1DC;font-family:IT,"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1280px;margin:0 auto;padding:56px 32px 90px}
+.kick{font-family:JB,monospace;font-size:10px;letter-spacing:.24em;color:#5F6878;text-transform:uppercase}
+h1{font-family:SG,IT,sans-serif;font-size:34px;font-weight:600;letter-spacing:-.02em;margin:12px 0 10px;color:#EDF1F7}
+.lead{color:#8A93A3;max-width:760px;font-size:14px;line-height:1.8}
+.lead b{color:#C9D1DC;font-weight:500}
+
+.note{margin-top:26px;padding:16px 20px;background:#12151B;border-left:2px solid #5B9DFF;border-radius:0 4px 4px 0;font-size:13px;color:#8A93A3;line-height:1.8}
+.note b{color:#5B9DFF;font-weight:500}
+
+.grid{margin-top:38px;display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.card{background:#12151B;border:1px solid #232833;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;transition:.2s}
+.card:hover{border-color:#3A4354;transform:translateY(-2px)}
+.card:last-child{grid-column:1/-1}
+.shot{height:250px;overflow:hidden;position:relative;background:#0B0D11;border-bottom:1px solid #232833}
+.shot img{width:100%;height:auto;display:block;object-fit:cover;object-position:top left}
+.body{padding:18px 20px 20px;flex:1;display:flex;flex-direction:column}
+.no{font-family:JB,monospace;font-size:9px;letter-spacing:.2em;color:#5B9DFF}
+h2{font-family:SG,IT,sans-serif;font-size:20px;font-weight:600;margin:6px 0 8px;color:#EDF1F7;letter-spacing:-.01em}
+.desc{font-size:13px;color:#8A93A3;line-height:1.75;flex:1}
+.chips{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.chip{font-family:JB,monospace;font-size:9px;padding:3px 7px;border:1px solid #2E3542;border-radius:3px;color:#8A93A3}
+.chip.on{border-color:#5B9DFF;color:#5B9DFF}
+.go{margin-top:16px;display:inline-flex;align-items:center;gap:7px;padding:8px 16px;background:#5B9DFF;color:#fff;border-radius:5px;font-size:12.5px;font-weight:500;align-self:flex-start;text-decoration:none}
+.go:hover{background:#74ADFF}
+.go.ghost{background:transparent;border:1px solid #3A4354;color:#C9D1DC}
+.go.ghost:hover{border-color:#5B9DFF;color:#5B9DFF}
+
+table{width:100%;border-collapse:collapse;margin-top:44px;font-size:13px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #232833}
+th{font-family:JB,monospace;font-size:9px;letter-spacing:.16em;color:#5F6878;text-transform:uppercase;font-weight:400}
+td{color:#8A93A3}
+td:first-child{color:#C9D1DC;font-weight:500}
+td b{color:#C9D1DC;font-weight:500}
+.stars{color:#E8B33A;font-family:JB,monospace;letter-spacing:1px}
+.foot{margin-top:40px;padding-top:24px;border-top:1px solid #232833;font-family:JB,monospace;font-size:10px;color:#5F6878;letter-spacing:.1em;line-height:2}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.card:last-child{grid-column:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kick">SUBHUB · FRONTEND REDESIGN · ROUND 3</div>
+  <h1>五个方向，彻底重做，选一个</h1>
+  <div class="lead">
+    这次换的是<b>信息架构和主交互范式</b>，不是换配色。
+    前两轮已经试过曜石 / 青花 / 松烟 / 曙光 / 熔金（仪表盘 + 卡片流），
+    以及纸面 / 蓝图 / 编辑部 / 玻璃 / 终端（静态稿）。所以这一轮的五个方案，
+    每一个都有完全不同的「页面的主角是谁」：
+    是表格、是仪表、是地图、是面板、还是时间线。
+  </div>
+
+  <div class="note">
+    <b>五个方案都用真实数据</b>：节点名、延迟、评分、解锁、ASN、漏斗数字、来源产量、
+    告警文案，全部取自当前数据库的真实快照。每个 demo 都可点击交互（导航/行/节点），不是静态图。
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="shot"><img src="shot-a.png" alt="A"></div>
+      <div class="body">
+        <div class="no">DEMO A</div>
+        <h2>栅格 · The Grid</h2>
+        <div class="desc">
+          主角是<b>表格</b>。瑞士制版思路：零圆角、发丝线、超大字号数字压阵。
+          信息密度最高，扫读效率最好。适合「我主要在这里找节点、做取舍」。
+        </div>
+        <div class="chips"><span class="chip on">浅色</span><span class="chip">表格优先</span><span class="chip">零圆角</span><span class="chip">最高密度</span></div>
+        <a class="go" href="a-grid.html">打开 DEMO A →</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="shot"><img src="shot-b.png" alt="B"></div>
+      <div class="body">
+        <div class="no">DEMO B</div>
+        <h2>战情室 · War Room</h2>
+        <div class="desc">
+          主角是<b>仪表</b>。雷达扫描、环形表盘、发光信号线。
+          「一眼知道系统活着没有」的氛围最强。适合挂在副屏常驻盯盘。
+        </div>
+        <div class="chips"><span class="chip on">深色</span><span class="chip">雷达/表盘</span><span class="chip">信号色</span><span class="chip">氛围最强</span></div>
+        <a class="go" href="b-warroom.html">打开 DEMO B →</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="shot"><img src="shot-c.png" alt="C"></div>
+      <div class="body">
+        <div class="no">DEMO C</div>
+        <h2>世界地图 · Atlas</h2>
+        <div class="desc">
+          主角是<b>地图</b>。节点按真实经纬度投射到点阵世界地图上，颜色即健康度。
+          「我有哪些地区、哪里断了」一秒看出，是五个里最独特的视角。
+        </div>
+        <div class="chips"><span class="chip on">深色</span><span class="chip">地理投射</span><span class="chip">点阵地图</span><span class="chip">最独特</span></div>
+        <a class="go" href="c-map.html">打开 DEMO C →</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="shot"><img src="shot-d.png" alt="D"></div>
+      <div class="body">
+        <div class="no">DEMO D</div>
+        <h2>工作台 · Workbench</h2>
+        <div class="desc">
+          主角是<b>面板</b>。IDE 式三栏：活动栏 + 资源树 + 检查器，键盘优先。
+          看节点像看文件，适合「我要逐条深挖、做精细管理」。
+        </div>
+        <div class="chips"><span class="chip on">深色</span><span class="chip">IDE 式</span><span class="chip">树形导航</span><span class="chip">键盘优先</span></div>
+        <a class="go" href="d-workbench.html">打开 DEMO D →</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="shot"><img src="shot-e.png" alt="E"></div>
+      <div class="body">
+        <div class="no">DEMO E</div>
+        <h2>时间流 · Journal</h2>
+        <div class="desc">
+          主角是<b>时间线</b>。不用仪表盘，改成一条按时间排列的事件流：
+          每轮采集、每条告警、每个来源异常都是一条带正文的记录。
+          适合「我想知道这两天到底发生了什么」的叙事式阅读。
+        </div>
+        <div class="chips"><span class="chip on">浅色</span><span class="chip">时间线</span><span class="chip">事件叙事</span><span class="chip">最易读</span></div>
+        <a class="go" href="e-journal.html">打开 DEMO E →</a>
+      </div>
+    </div>
+  </div>
+
+  <table>
+    <thead><tr><th>方案</th><th>主角</th><th>信息密度</th><th>氛围感</th><th>上手成本</th><th>最适合</th></tr></thead>
+    <tbody>
+      <tr><td>A 栅格</td><td>表格</td><td class="stars">★★★★★</td><td class="stars">★★☆☆☆</td><td>低</td><td>高频找节点、横向对比</td></tr>
+      <tr><td>B 战情室</td><td>仪表</td><td class="stars">★★★☆☆</td><td class="stars">★★★★★</td><td>中</td><td>挂副屏盯盘</td></tr>
+      <tr><td>C 世界地图</td><td>地图</td><td class="stars">★★★☆☆</td><td class="stars">★★★★☆</td><td>低</td><td>看地区分布与断点</td></tr>
+      <tr><td>D 工作台</td><td>面板</td><td class="stars">★★★★☆</td><td class="stars">★★★☆☆</td><td>高</td><td>逐条深挖、精细管理</td></tr>
+      <tr><td>E 时间流</td><td>时间线</td><td class="stars">★★☆☆☆</td><td class="stars">★★☆☆☆</td><td>最低</td><td>复盘「发生了什么」</td></tr>
+    </tbody>
+  </table>
+
+  <div class="foot">
+    回复编号即可（A/B/C/D/E）· 也支持混搭，例如「A 的表格 + B 的深色」<br>
+    数据取自 data/subhub.db 真实快照 · 2026-10-30
+  </div>
+</div>
+</body>
+</html>
