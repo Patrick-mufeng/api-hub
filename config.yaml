@@ -1,0 +1,77 @@
+# ============================================================
+# 一级采集器配置 —— 直接对接"源头"，不经过任何二手聚合
+# ============================================================
+
+telegram:
+  enable: true
+  # 只抓公开预览页 https://t.me/s/<channel>，不需要账号/API
+  # 建议 30~80 个，太多会被 Telegram 限流（429）
+  channels:
+    - bpjzx2
+    - aifenxiang2020
+    - allv2ray
+    - dailyv2ray
+    - freakConfig
+    - hope_net
+    - ServerNett
+    - proxy_mtm
+    - aliyosgraphy
+    - ConfigsHUB2
+    - ShadowsocksM
+    - FreeV2rayCom
+    - v2rayng_config
+    - clash_config
+  # 每个频道抓最近 N 页（1 页 ≈ 20 条消息）
+  pages_per_channel: 2
+  # 频道之间的并发
+  concurrency: 6
+  # 请求间隔（秒），别设 0，Telegram 会 429
+  delay: 0.6
+
+# 原始订阅源：每一条本身都已经是"一手"或接近一手
+feeds:
+  - name: tgparse-mixed
+    url: https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/mixed
+  - name: tgparse-hy2
+    url: https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/python/hysteria2
+  - name: snakem982-v2ray
+    url: https://raw.githubusercontent.com/snakem982/proxypool/main/source/v2ray-2.txt
+  - name: ss-collector
+    url: https://raw.githubusercontent.com/lagzian/SS-Collector/main/configs/subscription-all.b64
+  - name: ripaojiedian
+    url: https://raw.githubusercontent.com/ripaojiedian/freenode/main/clash
+  - name: shaoyouvip
+    url: https://raw.githubusercontent.com/shaoyouvip/free/refs/heads/main/all.yaml
+
+test:
+  # 解析后先随机抽样这么多个进入测活（0 = 不限制）
+  # 9288 条原始记录去重后仍有数千，全测要几分钟；1500 足够挖出上百好节点
+  max_candidates: 1500
+  # 阶段 1：TCP 连通性（内置，秒级筛掉 80% 死节点）
+  tcp:
+    enable: true
+    timeout: 3.0
+    concurrency: 100
+  # 阶段 2：真实代理延迟（需要本机有 mihomo，强烈建议开）
+  mihomo:
+    enable: true
+    binary: ""
+    url: http://www.gstatic.com/generate_204
+    timeout_ms: 5000
+    concurrency: 32
+  max_delay: 3000
+  keep_history: true
+
+output:
+  dir: ./out
+  limit: 300
+  name_blocklist:
+    - "官网"
+    - "剩余"
+    - "过期"
+    - "到期"
+    - "TG@"
+    - "t.me"
+    - "群"
+  drop_types:
+    - ssr

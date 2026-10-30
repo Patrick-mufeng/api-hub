@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Demo 5 · 磷光终端 · subhub</title>
+<style>
+/* ============ ⑤ 磷光终端 ============
+   米白纸 + 墨块仪表 + 磷光绿读数。虚线边框、
+   扫描线顶栏、ASCII 分隔、高密度等宽表。
+   老式仪器面板搬到纸上，硬核但克制。 */
+@font-face { font-family:'JetBrains Mono'; src:url('/assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations'); font-weight:100 800; font-display:swap; }
+@font-face { font-family:'Inter'; src:url('/assets/fonts/inter-latin-wght-normal.woff2') format('woff2-variations'); font-weight:100 900; font-display:swap; }
+:root{
+  --paper:#F4F2EA; --panel:#161A16; --panel-2:#1D231D;
+  --phos:#5BE88A; --phos-dim:#3EA968; --amber:#E8B04B; --red:#F07178;
+  --ink:#22251F; --ink-2:#4E5346; --ink-3:#8B9080; --ink-4:#B8BCA9;
+  --line:rgba(34,37,31,.16); --dash:rgba(34,37,31,.35);
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+  --sans:'Inter','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--paper);color:var(--ink-2);font-family:var(--mono);font-size:12px;line-height:1.6;min-height:100vh}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 26px 60px}
+
+/* 扫描线顶栏 */
+.scan{position:relative;background:var(--panel);color:var(--phos);padding:10px 18px;display:flex;align-items:center;gap:16px;overflow:hidden;border-radius:6px 6px 0 0}
+.scan::after{content:'';position:absolute;top:0;bottom:0;width:90px;background:linear-gradient(90deg,transparent,rgba(91,232,138,.14),transparent);animation:scan 3.2s linear infinite}
+@keyframes scan{from{left:-90px}to{left:100%}}
+.scan b{letter-spacing:.1em}
+.scan .sp{flex:1}
+.scan span{font-size:10px;color:var(--phos-dim)}
+.scan .live{color:var(--phos)}
+.scan .live::before{content:'●';margin-right:6px;animation:blink 1.6s steps(1) infinite}
+@keyframes blink{50%{opacity:.25}}
+
+/* 面板 */
+.board{border:1px dashed var(--dash);border-top:0;border-radius:0 0 6px 6px;padding:0}
+.sect{padding:16px 18px;border-bottom:1px dashed var(--dash)}
+.sect:last-child{border-bottom:0}
+.sect-h{display:flex;align-items:center;gap:10px;margin-bottom:12px;color:var(--ink-3);font-size:10px;letter-spacing:.12em}
+.sect-h b{color:var(--ink);letter-spacing:.06em}
+.sect-h::before{content:'┌';color:var(--ink-4)}
+.sect-h::after{content:'';flex:1;border-top:1px dashed var(--dash)}
+.sect-h .tag{color:var(--ink-3)}
+
+.grid{display:grid;gap:12px}
+.g1{grid-template-columns:repeat(4,1fr)}
+.g2{grid-template-columns:1.55fr 1fr}
+
+/* 仪表块：墨底磷光字 */
+.gauge{background:var(--panel);border-radius:5px;padding:16px;position:relative;overflow:hidden}
+.gauge::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(91,232,138,.035) 0 1px,transparent 1px 3px);pointer-events:none}
+.gauge .k{font-size:9px;letter-spacing:.18em;color:var(--phos-dim);text-transform:uppercase}
+.gauge .v{font-size:38px;font-weight:700;color:var(--phos);letter-spacing:-.02em;line-height:1.15;text-shadow:0 0 14px rgba(91,232,138,.45)}
+.gauge .v small{font-size:12px;font-weight:400;color:var(--phos-dim)}
+.gauge .f{font-size:10px;color:#7E9182;margin-top:4px}
+.gauge .f em{font-style:normal;color:var(--amber)}
+.gauge .f em.up{color:var(--phos)}
+
+/* 健康环：ASCII 风格 */
+.hrow{display:grid;grid-template-columns:190px 1fr;gap:14px;align-items:center}
+.hring{position:relative;width:190px}
+.hring svg{display:block;transform:rotate(-90deg)}
+.hring .mid{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.hring .mid b{font-size:40px;color:var(--phos);text-shadow:0 0 16px rgba(91,232,138,.5);display:block;line-height:1}
+.hring .mid i{font-style:normal;font-size:8.5px;letter-spacing:.3em;color:var(--phos-dim);display:block;margin-top:6px}
+.hbars{display:flex;flex-direction:column;gap:9px}
+.hb .t{display:flex;justify-content:space-between;font-size:10px;color:#7E9182;margin-bottom:4px}
+.hb .t b{color:var(--phos)}
+.hb .track{height:8px;background:rgba(91,232,138,.08);border:1px solid rgba(91,232,138,.14)}
+.hb .track i{display:block;height:100%;background:linear-gradient(90deg,var(--phos-dim),var(--phos))}
+
+/* 图表：磷光示波器 */
+.scope{background:var(--panel);border-radius:5px;padding:12px;position:relative;overflow:hidden}
+.scope::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(91,232,138,.03) 0 1px,transparent 1px 3px);pointer-events:none}
+.scope svg{width:100%;height:170px;display:block;position:relative}
+.scope svg text{font-family:var(--mono);font-size:8px;fill:#5F7263}
+.scope .cap{display:flex;justify-content:space-between;font-size:9px;color:var(--phos-dim);padding-top:8px;border-top:1px dashed rgba(91,232,138,.15);position:relative}
+
+/* 告警：琥珀 */
+.alerts{display:flex;flex-direction:column;gap:8px}
+.al{border:1px dashed rgba(232,176,75,.4);background:rgba(232,176,75,.05);padding:10px 12px;font-size:11px;color:var(--ink-2)}
+.al b{color:var(--ink)}
+.al .meta{font-size:9px;color:var(--ink-3);margin-top:3px}
+.al .lv{color:var(--amber);font-weight:700}
+
+/* 高密度表 */
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th{font-size:9px;letter-spacing:.16em;color:var(--ink-3);text-transform:uppercase;text-align:left;padding:7px 10px;border-bottom:1px solid var(--dash);font-weight:400}
+th.r,td.r{text-align:right}
+td{padding:8px 10px;border-bottom:1px dashed var(--line);color:var(--ink-2)}
+tbody tr:hover td{background:rgba(91,232,138,.05)}
+td .nm{color:var(--ink);font-weight:600}
+td .host{display:block;font-size:9px;color:var(--ink-4)}
+.num{font-variant-numeric:tabular-nums}
+.ok{color:var(--phos-dim)} .wt{color:var(--amber)} .cd{color:var(--red)}
+.unl{display:inline-flex;gap:1px}
+.unl i{width:12px;height:12px;display:grid;place-items:center;font-style:normal;font-size:7px;font-weight:700}
+.unl i.on{background:var(--phos);color:var(--panel)}
+.unl i.off{border:1px dashed var(--dash);color:var(--ink-4)}
+.grade{font-weight:700;font-size:12px}
+.grade.S{color:var(--phos);text-shadow:0 0 8px rgba(91,232,138,.5)}
+.grade.A{color:#8FD9A8} .grade.B{color:var(--amber)} .grade.C{color:var(--red)}
+.st{font-size:9px;letter-spacing:.12em}
+.st.on{color:var(--phos-dim)} .st.off{color:var(--red)}
+footer{display:flex;gap:14px;padding:16px 2px 0;color:var(--ink-4);font-size:9px;letter-spacing:.12em}
+footer .sp{flex:1}
+@keyframes draw{to{stroke-dashoffset:0}}
+path.osc{stroke-dasharray:1200;stroke-dashoffset:1200;animation:draw 1.6s .3s ease-out forwards}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="scan">
+    <b>SUBHUB // NODE CONSOLE</b>
+    <span>v2.0 · tty0</span>
+    <div class="sp"></div>
+    <span>UPTIME 6D 14H</span>
+    <span>POOL 309</span>
+    <span class="live">SYSTEM NOMINAL</span>
+    <span>23:41:07</span>
+  </div>
+
+  <div class="board">
+    <!-- 仪表行 -->
+    <div class="sect">
+      <div class="sect-h"><b>OUTPUT PANEL</b><span class="tag">// 实时水位</span></div>
+      <div class="grid g1">
+        <div class="gauge"><div class="k">ALIVE / 可用</div><div class="v">164</div><div class="f"><em class="up">▲+12</em> / pool 309 · rate 53%</div></div>
+        <div class="gauge"><div class="k">VAULT / 收藏</div><div class="v">23</div><div class="f">locked ∞ · oldest 34d</div></div>
+        <div class="gauge"><div class="k">AVG SCORE / 均分</div><div class="v">72.4</div><div class="f">5-dim weighted · conf 92%</div></div>
+        <div class="gauge"><div class="k">LATENCY / 延迟</div><div class="v">386<small>ms</small></div><div class="f">p50 · <em>warn &gt;400ms</em></div></div>
+      </div>
+    </div>
+
+    <!-- 健康度 + 示波器 -->
+    <div class="sect">
+      <div class="sect-h"><b>HEALTH MONITOR</b><span class="tag">// 48H WINDOW</span></div>
+      <div class="grid g2">
+        <div class="scope">
+          <svg viewBox="0 0 640 170">
+            <g stroke="rgba(91,232,138,.12)" stroke-dasharray="3 5"><line x1="34" x2="632" y1="16" y2="16"/><line x1="34" x2="632" y1="56" y2="56"/><line x1="34" x2="632" y1="96" y2="96"/><line x1="34" x2="632" y1="136" y2="136"/></g>
+            <text x="28" y="19" text-anchor="end">180</text><text x="28" y="59" text-anchor="end">120</text><text x="28" y="99" text-anchor="end">60</text><text x="28" y="139" text-anchor="end">0</text>
+            <path class="osc" fill="none" stroke="#5BE88A" stroke-width="1.8" stroke-linejoin="round" d="M34 58 L85 44 L136 62 L187 30 L238 50 L289 74 L340 66 L391 88 L442 58 L493 80 L544 96 L595 110 L632 104"/>
+            <circle cx="632" cy="104" r="3" fill="#5BE88A"/>
+            <text x="628" y="94" text-anchor="end" fill="#5BE88A">164</text>
+          </svg>
+          <div class="cap"><span>CH1 · ALIVE/NODES</span><span>MODE: AUTO · 1H/DIV</span><span>PEAK 178 @14:00</span></div>
+        </div>
+        <div class="hrow">
+          <div class="hring">
+            <svg viewBox="0 0 120 120" width="170" height="170">
+              <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(91,232,138,.1)" stroke-width="7"/>
+              <circle cx="60" cy="60" r="52" fill="none" stroke="#5BE88A" stroke-width="7" stroke-linecap="round"
+                stroke-dasharray="326.7" stroke-dashoffset="41" style="filter:drop-shadow(0 0 8px rgba(91,232,138,.6))"/>
+            </svg>
+            <div class="mid"><div><b>87.4</b><i>HEALTH</i></div></div>
+          </div>
+          <div class="hbars">
+            <div class="hb"><div class="t"><span>pool / 水位</span><b>40.0</b></div><div class="track"><i style="width:100%"></i></div></div>
+            <div class="hb"><div class="t"><span>quality / 质量</span><b>30.2</b></div><div class="track"><i style="width:86%"></i></div></div>
+            <div class="hb"><div class="t"><span>sources / 来源</span><b>13.4</b></div><div class="track"><i style="width:89%"></i></div></div>
+            <div class="hb"><div class="t"><span>alerts / 告警</span><b>3.8</b></div><div class="track"><i style="width:38%"></i></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 告警 -->
+    <div class="sect">
+      <div class="sect-h"><b>ALERT FEED</b><span class="tag">// 2 UNREAD</span></div>
+      <div class="alerts">
+        <div class="al"><span class="lv">[WARN]</span> <b>平均延迟 512ms 超过阈值</b> — p50 高于 400ms 基线，可能整体拥塞。<div class="meta">RULE avg_delay · 12 MIN AGO · PUSHED ✓</div></div>
+        <div class="al"><span class="lv">[WARN]</span> <b>来源 t.me/aifenxiang 连续 2 轮未出货</b> — 建议复核或停用该源。<div class="meta">RULE source_fail · 1 H AGO</div></div>
+      </div>
+    </div>
+
+    <!-- 节点表 -->
+    <div class="sect">
+      <div class="sect-h"><b>TOP NODES</b><span class="tag">// SORT:SCORE DESC · 6/164</span></div>
+      <table>
+        <thead><tr><th>#</th><th>GR</th><th>节点</th><th>协议</th><th>地区</th><th class="r">延迟</th><th class="r">带宽</th><th>UNLOCK</th><th class="r">SCORE</th><th class="r">状态</th></tr></thead>
+        <tbody>
+          <tr><td class="num">01</td><td><span class="grade S">S</span></td><td><span class="nm">HK · a3f2</span><span class="host">hk-edge-01.fastly.net:443</span></td><td>vless</td><td>🇭🇰 HK</td><td class="r num ok">12ms</td><td class="r num">42.5M</td><td><span class="unl"><i class="on">G</i><i class="on">N</i><i class="on">Y</i><i class="on">T</i><i class="on">D</i></span></td><td class="r num">96.2</td><td class="r st on">● LIVE</td></tr>
+          <tr><td class="num">02</td><td><span class="grade S">S</span></td><td><span class="nm">SG · 88c1</span><span class="host">sg-node-2.digitalocean.com:8443</span></td><td>trojan</td><td>🇸🇬 SG</td><td class="r num ok">45ms</td><td class="r num">28.1M</td><td><span class="unl"><i class="on">G</i><i class="on">N</i><i class="on">Y</i><i class="on">T</i><i class="off">D</i></span></td><td class="r num">91.4</td><td class="r st on">● LIVE</td></tr>
+          <tr><td class="num">03</td><td><span class="grade A">A</span></td><td><span class="nm">JP · b7e4</span><span class="host">jp-relay.azre.jp:2053</span></td><td>hy2</td><td>🇯🇵 JP</td><td class="r num ok">128ms</td><td class="r num">18.6M</td><td><span class="unl"><i class="on">G</i><i class="on">N</i><i class="off">Y</i><i class="on">T</i><i class="on">D</i></span></td><td class="r num">84.0</td><td class="r st on">● LIVE</td></tr>
+          <tr><td class="num">04</td><td><span class="grade A">A</span></td><td><span class="nm">US · 04d9</span><span class="host">us-west.cloudflare.com:443</span></td><td>vless</td><td>🇺🇸 US</td><td class="r num ok">210ms</td><td class="r num">12.4M</td><td><span class="unl"><i class="on">G</i><i class="off">N</i><i class="on">Y</i><i class="off">T</i><i class="on">D</i></span></td><td class="r num">76.3</td><td class="r st on">● LIVE</td></tr>
+          <tr><td class="num">05</td><td><span class="grade B">B</span></td><td><span class="nm">DE · f112</span><span class="host">de-fra.hetzner.cloud:443</span></td><td>vmess</td><td>🇩🇪 DE</td><td class="r num wt">388ms</td><td class="r num">6.2M</td><td><span class="unl"><i class="off">G</i><i class="on">N</i><i class="on">Y</i><i class="off">T</i><i class="off">D</i></span></td><td class="r num">61.8</td><td class="r st on">● LIVE</td></tr>
+          <tr><td class="num">06</td><td><span class="grade C">C</span></td><td><span class="nm">TW · 9a03</span><span class="host">tw-edge.line.tw:8080</span></td><td>ss</td><td>🇹🇼 TW</td><td class="r num cd">1400ms</td><td class="r num">—</td><td><span class="unl"><i class="off">G</i><i class="off">N</i><i class="on">Y</i><i class="off">T</i><i class="off">D</i></span></td><td class="r num">44.5</td><td class="r st off">● DEAD</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer><span>SUBHUB//CONSOLE</span><span>REV 2.0</span><div class="sp"></div><span>DEMO ⑤ PHOSPHOR TERMINAL</span><span>EOF</span></footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Demo 4 · 晨雾玻璃 · subhub</title>
+<style>
+/* ============ ④ 晨雾 · 柔玻璃 ============
+   浅色晨光渐变底 + 磨砂白卡 + 彩色柔影。
+   大圆角、呼吸光、渐变面积图。现代 SaaS 质感
+   （Stripe / Linear-light 一路），亲和、轻盈。 */
+@font-face { font-family:'Space Grotesk'; src:url('/assets/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2-variations'); font-weight:300 700; font-display:swap; }
+@font-face { font-family:'Inter'; src:url('/assets/fonts/inter-latin-wght-normal.woff2') format('woff2-variations'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:'JetBrains Mono'; src:url('/assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations'); font-weight:100 800; font-display:swap; }
+:root{
+  --ink:#1B2430; --ink-2:#4A5568; --ink-3:#8A94A6;
+  --line:rgba(27,36,48,.08);
+  --mint:#0CA678; --sky:#3B82F6; --grape:#8B5CF6; --coral:#F06565;
+  --card:rgba(255,255,255,.72);
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+  --disp:'Space Grotesk','Inter',system-ui,sans-serif;
+  --body:'Inter','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;font-family:var(--body);font-size:13px;line-height:1.55;color:var(--ink-2);
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(59,130,246,.14), transparent 60%),
+    radial-gradient(800px 520px at -10% 20%, rgba(12,166,120,.13), transparent 60%),
+    radial-gradient(700px 500px at 50% 110%, rgba(139,92,246,.1), transparent 60%),
+    linear-gradient(180deg,#FDFEFF,#F6F9FC);
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 30px 60px}
+
+/* ---- 顶导航：胶囊浮岛 ---- */
+.nav{display:flex;align-items:center;gap:4px;background:var(--card);backdrop-filter:blur(18px) saturate(1.4);
+  border:1px solid rgba(255,255,255,.7);border-radius:16px;padding:7px;box-shadow:0 12px 40px -14px rgba(27,36,48,.18);position:sticky;top:16px;z-index:10}
+.logo{display:flex;align-items:center;gap:9px;padding:0 12px 0 8px}
+.logo .mark{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--mint),var(--sky));display:grid;place-items:center;color:#fff;font-family:var(--disp);font-weight:700;font-size:13px;box-shadow:0 6px 16px -6px rgba(12,166,120,.5)}
+.logo b{font-family:var(--disp);font-size:14px;color:var(--ink)}
+.nav a{padding:8px 14px;border-radius:10px;font-size:12.5px;color:var(--ink-2);text-decoration:none;font-weight:500;transition:all .18s}
+.nav a:hover{color:var(--ink);background:rgba(255,255,255,.85)}
+.nav a.on{color:#fff;background:linear-gradient(135deg,var(--mint),#0B9A72);box-shadow:0 6px 16px -6px rgba(12,166,120,.55)}
+.nav .sp{flex:1}
+.run{display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:11px;border:0;cursor:pointer;
+  background:linear-gradient(135deg,var(--mint),#0B9A72);color:#fff;font-size:12.5px;font-weight:600;font-family:var(--body);
+  box-shadow:0 8px 20px -8px rgba(12,166,120,.6)}
+.livewrap{display:flex;align-items:center;gap:7px;padding:0 14px;font-family:var(--mono);font-size:10px;color:var(--ink-3)}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--mint);position:relative}
+.pulse::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid rgba(12,166,120,.4);animation:pulse 2s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.5);opacity:0}}
+
+/* ---- 头部 ---- */
+.head{display:flex;align-items:flex-end;justify-content:space-between;margin:30px 0 22px}
+.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--mint);font-weight:600;margin-bottom:8px}
+h1{font-family:var(--disp);font-size:32px;font-weight:600;letter-spacing:-.03em;color:var(--ink)}
+h1 small{font-family:var(--body);font-size:13px;font-weight:400;color:var(--ink-3);letter-spacing:0;margin-left:12px}
+.hero-note{font-family:var(--mono);font-size:10px;color:var(--ink-3);text-align:right;line-height:1.9}
+
+/* ---- 卡片体系 ---- */
+.card{background:var(--card);backdrop-filter:blur(18px) saturate(1.4);
+  border:1px solid rgba(255,255,255,.75);border-radius:20px;
+  box-shadow:0 20px 50px -24px rgba(27,36,48,.25), inset 0 1px 0 rgba(255,255,255,.9)}
+.ch{display:flex;align-items:center;justify-content:space-between;padding:15px 20px 0}
+.ch b{font-size:13px;color:var(--ink);font-weight:600}
+.ch span{font-family:var(--mono);font-size:9.5px;color:var(--ink-3)}
+.bd{padding:16px 20px 18px}
+
+.grid{display:grid;gap:16px}
+.g-hero{grid-template-columns:300px repeat(3,1fr)}
+
+/* 健康环：渐变描边 + 呼吸 */
+.health{display:flex;flex-direction:column;align-items:center;padding:22px 16px 18px;position:relative;overflow:hidden}
+.health::before{content:'';position:absolute;top:-40%;left:50%;transform:translateX(-50%);width:220px;height:220px;border-radius:50%;
+  background:radial-gradient(circle, rgba(12,166,120,.16), transparent 65%)}
+.ring{width:158px;height:158px;position:relative}
+.ring svg{transform:rotate(-90deg)}
+.ring .c0{stroke:rgba(27,36,48,.06)}
+.ring .c1{stroke:url(#gr);stroke-linecap:round;filter:drop-shadow(0 4px 10px rgba(12,166,120,.4))}
+.ring .mid{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .mid b{font-family:var(--disp);font-size:42px;font-weight:600;letter-spacing:-.05em;color:var(--ink);line-height:1;display:block}
+.ring .mid i{font-style:normal;font-family:var(--mono);font-size:8px;letter-spacing:.26em;color:var(--ink-3);display:block;margin-top:6px}
+.hrow{display:flex;gap:10px;margin-top:14px;width:100%}
+.hb{flex:1;text-align:center;background:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.8);border-radius:12px;padding:8px 4px}
+.hb b{font-family:var(--disp);font-size:15px;color:var(--ink);display:block}
+.hb span{font-family:var(--mono);font-size:7.5px;letter-spacing:.12em;color:var(--ink-3)}
+
+/* KPI：彩色柔影 */
+.kpi{padding:18px 20px;display:flex;flex-direction:column;gap:8px;position:relative;overflow:hidden}
+.kpi .top{display:flex;justify-content:space-between;align-items:center}
+.kpi .k{font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:var(--ink-3);text-transform:uppercase}
+.kpi .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:15px}
+.kpi .v{font-family:var(--disp);font-size:36px;font-weight:600;letter-spacing:-.04em;color:var(--ink);line-height:1}
+.kpi .v small{font-size:13px;font-weight:400;color:var(--ink-3)}
+.kpi .f{font-size:11px;color:var(--ink-3)}
+.kpi .f em{font-style:normal;font-family:var(--mono);font-weight:600}
+.kpi.mint .ic{background:rgba(12,166,120,.12);color:var(--mint)} .kpi.mint .v em{color:var(--mint)}
+.kpi.sky .ic{background:rgba(59,130,246,.12);color:var(--sky)}
+.kpi.grape .ic{background:rgba(139,92,246,.12);color:var(--grape)}
+.kpi.coral .ic{background:rgba(240,101,101,.12);color:var(--coral)} .kpi.coral .v em{color:var(--coral)}
+.kpi.mint{box-shadow:0 20px 50px -26px rgba(12,166,120,.45), inset 0 1px 0 rgba(255,255,255,.9)}
+.kpi.sky{box-shadow:0 20px 50px -26px rgba(59,130,246,.45), inset 0 1px 0 rgba(255,255,255,.9)}
+.kpi.grape{box-shadow:0 20px 50px -26px rgba(139,92,246,.45), inset 0 1px 0 rgba(255,255,255,.9)}
+.kpi.coral{box-shadow:0 20px 50px -26px rgba(240,101,101,.4), inset 0 1px 0 rgba(255,255,255,.9)}
+
+/* 渐变面积图 */
+.legend{display:flex;gap:16px;font-size:10.5px;color:var(--ink-3);padding-top:6px}
+.legend i{width:8px;height:8px;border-radius:3px;display:inline-block;margin-right:6px;vertical-align:-1px}
+svg text{font-family:var(--mono);font-size:8.5px;fill:var(--ink-3)}
+
+/* 节点卡列表（表格换成玻璃行） */
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:26px 44px 1fr 100px 110px 96px 70px;gap:10px;align-items:center;
+  background:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.8);border-radius:14px;padding:11px 14px;
+  transition:transform .18s, box-shadow .18s}
+.row:hover{transform:translateY(-2px);box-shadow:0 12px 30px -16px rgba(27,36,48,.3)}
+.row .rk{font-family:var(--mono);font-size:10px;color:var(--ink-3)}
+.row .gd{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-family:var(--disp);font-weight:700;font-size:13px}
+.gd.S{background:linear-gradient(135deg,var(--mint),#0B9A72);color:#fff;box-shadow:0 6px 14px -6px rgba(12,166,120,.6)}
+.gd.A{background:rgba(12,166,120,.12);color:var(--mint)}
+.gd.B{background:rgba(59,130,246,.12);color:var(--sky)}
+.gd.C{background:rgba(240,101,101,.12);color:var(--coral)}
+.row .nm b{color:var(--ink);font-weight:600;font-size:13px;display:block}
+.row .nm span{font-family:var(--mono);font-size:9px;color:var(--ink-3)}
+.row .num{font-family:var(--mono);font-size:11px;font-variant-numeric:tabular-nums;color:var(--ink-2);text-align:right}
+.row .num.good{color:var(--mint);font-weight:600}
+.row .num.bad{color:var(--coral)}
+.unl{display:inline-flex;gap:3px}
+.unl i{width:14px;height:14px;border-radius:5px;font-family:var(--mono);font-size:7px;font-weight:700;display:grid;place-items:center;font-style:normal}
+.unl i.on{background:rgba(12,166,120,.14);color:var(--mint)}
+.unl i.off{background:rgba(27,36,48,.05);color:var(--ink-3)}
+.spark{display:flex;align-items:flex-end;gap:2px;height:22px}
+.spark i{flex:1;border-radius:2px 2px 0 0;background:linear-gradient(180deg,var(--mint),rgba(12,166,120,.25))}
+footer{display:flex;gap:12px;margin-top:30px;padding-top:16px;border-top:1px solid var(--line);font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--ink-3)}
+footer .sp{flex:1}
+.g-mid{grid-template-columns:1.6fr 1fr;margin-top:16px}
+@keyframes draw{to{stroke-dashoffset:0}}
+path.gl{stroke-dasharray:1200;stroke-dashoffset:1200;animation:draw 1.5s .25s ease-out forwards}
+@media (max-width:1020px){.g-hero{grid-template-columns:1fr 1fr}.g-mid{grid-template-columns:1fr}.row{grid-template-columns:26px 44px 1fr 100px 70px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="nav">
+    <div class="logo"><div class="mark">M</div><b>subhub</b></div>
+    <a class="on" href="#">驾驶舱</a><a href="#">节点池</a><a href="#">收藏库</a><a href="#">监控</a><a href="#">订阅</a><a href="#">设置</a>
+    <div class="sp"></div>
+    <span class="livewrap"><span class="pulse"></span>实时</span>
+    <button class="run">⟳ 立即采集</button>
+  </nav>
+
+  <div class="head">
+    <div>
+      <div class="eyebrow">COCKPIT · LIVE</div>
+      <h1>早上好<small>系统运行正常 · 本轮 12 分钟前 · 下轮 42 分后</small></h1>
+    </div>
+    <div class="hero-note">POOL 309 NODES<br>UPTIME 6D 14H · DB 0.4MB</div>
+  </div>
+
+  <div class="grid g-hero">
+    <div class="card health">
+      <div class="ring">
+        <svg viewBox="0 0 120 120" width="158" height="158">
+          <defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#0CA678"/><stop offset="1" stop-color="#3B82F6"/>
+          </linearGradient></defs>
+          <circle class="c0" cx="60" cy="60" r="52" fill="none" stroke-width="7"/>
+          <circle class="c1" cx="60" cy="60" r="52" fill="none" stroke-width="7" stroke-dasharray="326.7" stroke-dashoffset="41"/>
+        </svg>
+        <div class="mid"><div><b>87.4</b><i>HEALTH</i></div></div>
+      </div>
+      <div class="hrow">
+        <div class="hb"><b>164</b><span>可用</span></div>
+        <div class="hb"><b>72</b><span>均分</span></div>
+        <div class="hb"><b>2</b><span>告警</span></div>
+      </div>
+    </div>
+    <div class="card kpi mint">
+      <div class="top"><span class="k">可用节点</span><span class="ic">◈</span></div>
+      <div class="v">164 <small>个</small></div>
+      <div class="f"><em>▲ 12</em> / 309 · 存活率 53%</div>
+    </div>
+    <div class="card kpi sky">
+      <div class="top"><span class="k">平均延迟</span><span class="ic">◔</span></div>
+      <div class="v">386 <small>ms</small></div>
+      <div class="f">p50 · 12 个地区</div>
+    </div>
+    <div class="card kpi grape">
+      <div class="top"><span class="k">收藏资产</span><span class="ic">★</span></div>
+      <div class="v">23 <small>个</small></div>
+      <div class="f">永久锁定 · 4 个 30 轮+</div>
+    </div>
+  </div>
+
+  <div class="grid g-mid">
+    <div class="card">
+      <div class="ch"><b>存活趋势</b><span>近 48 小时 · 按小时</span></div>
+      <div class="bd">
+        <svg viewBox="0 0 640 176" width="100%" height="176">
+          <defs>
+            <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0CA678" stop-opacity=".25"/><stop offset="1" stop-color="#0CA678" stop-opacity="0"/></linearGradient>
+            <linearGradient id="gl2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0CA678"/><stop offset="1" stop-color="#3B82F6"/></linearGradient>
+          </defs>
+          <g stroke="rgba(27,36,48,.06)"><line x1="34" x2="632" y1="18" y2="18"/><line x1="34" x2="632" y1="58" y2="58"/><line x1="34" x2="632" y1="98" y2="98"/><line x1="34" x2="632" y1="138" y2="138"/></g>
+          <text x="28" y="21" text-anchor="end">180</text><text x="28" y="61" text-anchor="end">120</text><text x="28" y="101" text-anchor="end">60</text><text x="28" y="141" text-anchor="end">0</text>
+          <path fill="url(#ga)" d="M34 58 L85 44 L136 62 L187 30 L238 50 L289 74 L340 66 L391 88 L442 58 L493 80 L544 96 L595 110 L632 104 L632 148 34 148 Z"/>
+          <path class="gl" fill="none" stroke="url(#gl2)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" d="M34 58 L85 44 L136 62 L187 30 L238 50 L289 74 L340 66 L391 88 L442 58 L493 80 L544 96 L595 110 L632 104"/>
+          <circle cx="632" cy="104" r="4" fill="#3B82F6" stroke="#fff" stroke-width="2"/>
+        </svg>
+        <div class="legend"><span><i style="background:#0CA678"></i>存活节点</span><span><i style="background:#3B82F6"></i>平均延迟</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><b>来源健康</b><span>18 个源</span></div>
+      <div class="bd" style="display:flex;flex-direction:column;gap:10px">
+        <div><div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:5px"><span style="color:var(--ink)">tgparse-mixed <span style="font-family:var(--mono);font-size:9px;color:var(--ink-3)">FEED</span></span><b class="num" style="font-size:11px">7,777 条 · 100%</b></div><div style="height:6px;border-radius:4px;background:rgba(27,36,48,.06);overflow:hidden"><i style="display:block;height:100%;width:100%;border-radius:4px;background:linear-gradient(90deg,var(--mint),#3B82F6)"></i></div></div>
+        <div><div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:5px"><span style="color:var(--ink)">FreeV2rayCom <span style="font-family:var(--mono);font-size:9px;color:var(--ink-3)">TG</span></span><b class="num" style="font-size:11px">256 条 · 83%</b></div><div style="height:6px;border-radius:4px;background:rgba(27,36,48,.06);overflow:hidden"><i style="display:block;height:100%;width:83%;border-radius:4px;background:linear-gradient(90deg,var(--mint),#0B9A72)"></i></div></div>
+        <div><div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:5px"><span style="color:var(--ink)">aifenxiang2020 <span style="font-family:var(--mono);font-size:9px;color:var(--ink-3)">TG</span></span><b class="num" style="font-size:11px;color:var(--coral)">0 条 · 50%</b></div><div style="height:6px;border-radius:4px;background:rgba(27,36,48,.06);overflow:hidden"><i style="display:block;height:100%;width:50%;border-radius:4px;background:linear-gradient(90deg,#F5A623,var(--coral))"></i></div></div>
+        <div style="margin-top:4px;padding:10px 12px;border-radius:12px;background:rgba(240,101,101,.07);border:1px solid rgba(240,101,101,.18);font-size:11.5px;color:var(--ink)">
+          ⚠ <b>平均延迟 512ms</b> 超过阈值（400ms），已推送 Webhook。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="ch"><b>TOP 节点</b><span>按综合分 · 前 5</span></div>
+    <div class="bd rows">
+      <div class="row"><span class="rk">01</span><span class="gd S">S</span><div class="nm">🇭🇰<b>HK · a3f2</b><span>hk-edge-01.fastly.net:443 · vless</span></div><span class="num good">12ms</span><div class="spark"><i style="height:40%"></i><i style="height:60%"></i><i style="height:45%"></i><i style="height:80%"></i><i style="height:70%"></i><i style="height:95%"></i><i style="height:85%"></i></div><span class="unl"><i class="on">G</i><i class="on">N</i><i class="on">Y</i><i class="on">T</i><i class="on">D</i></span><span class="num" style="font-family:var(--disp);font-size:16px;color:var(--ink);font-weight:600">96</span></div>
+      <div class="row"><span class="rk">02</span><span class="gd S">S</span><div class="nm">🇸🇬<b>SG · 88c1</b><span>sg-node-2.digitalocean.com:8443 · trojan</span></div><span class="num good">45ms</span><div class="spark"><i style="height:55%"></i><i style="height:40%"></i><i style="height:66%"></i><i style="height:60%"></i><i style="height:75%"></i><i style="height:70%"></i><i style="height:82%"></i></div><span class="unl"><i class="on">G</i><i class="on">N</i><i class="on">Y</i><i class="on">T</i><i class="off">D</i></span><span class="num" style="font-family:var(--disp);font-size:16px;color:var(--ink);font-weight:600">91</span></div>
+      <div class="row"><span class="rk">03</span><span class="gd A">A</span><div class="nm">🇯🇵<b>JP · b7e4</b><span>jp-relay.azre.jp:2053 · hysteria2</span></div><span class="num good">128ms</span><div class="spark"><i style="height:66%"></i><i style="height:52%"></i><i style="height:58%"></i><i style="height:44%"></i><i style="height:62%"></i><i style="height:55%"></i><i style="height:60%"></i></div><span class="unl"><i class="on">G</i><i class="on">N</i><i class="off">Y</i><i class="on">T</i><i class="on">D</i></span><span class="num" style="font-family:var(--disp);font-size:16px;color:var(--ink);font-weight:600">84</span></div>
+      <div class="row"><span class="rk">04</span><span class="gd B">B</span><div class="nm">🇺🇸<b>US · 04d9</b><span>us-west.cloudflare.com:443 · vless</span></div><span class="num good">210ms</span><div class="spark"><i style="height:48%"></i><i style="height:55%"></i><i style="height:38%"></i><i style="height:52%"></i><i style="height:45%"></i><i style="height:58%"></i><i style="height:50%"></i></div><span class="unl"><i class="on">G</i><i class="off">N</i><i class="on">Y</i><i class="off">T</i><i class="on">D</i></span><span class="num" style="font-family:var(--disp);font-size:16px;color:var(--ink);font-weight:600">76</span></div>
+      <div class="row"><span class="rk">05</span><span class="gd C">C</span><div class="nm">🇹🇼<b>TW · 9a03</b><span>tw-edge.line.tw:8080 · ss</span></div><span class="num bad">1.4s</span><div class="spark"><i style="height:20%;opacity:.4"></i><i style="height:14%;opacity:.4"></i><i style="height:8%;opacity:.3"></i><i style="height:0"></i><i style="height:0"></i><i style="height:0"></i><i style="height:0"></i></div><span class="unl"><i class="off">G</i><i class="off">N</i><i class="on">Y</i><i class="off">T</i><i class="off">D</i></span><span class="num" style="font-family:var(--disp);font-size:16px;color:var(--ink);font-weight:600">44</span></div>
+    </div>
+  </div>
+
+  <footer><span>SUBHUB · GLASS EDITION</span><div class="sp"></div><span>DEMO ④ SOFT GLASS</span></footer>
+</div>
+</body>
+</html>

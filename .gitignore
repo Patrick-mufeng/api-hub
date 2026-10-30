@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.log
+data/*.db-shm
+data/*.db-wal
+.tools/
+vendor/

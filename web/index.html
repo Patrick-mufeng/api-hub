@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>subhub · 节点控制台</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230D9488'/><path d='M28 66V34l22 16 22-16v32' stroke='%23FFFFFF' stroke-width='7' fill='none' stroke-linecap='square'/></svg>">
+<link rel="stylesheet" href="/css/reset.css">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/layout.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/pages.css">
+</head>
+<body>
+<div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<div class="app" id="app">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="rail" id="rail">
+    <div class="rail-head">
+      <a class="brand" href="#/cockpit" data-nav="cockpit" aria-label="subhub 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path class="mark-line" d="M5 24V8l11 8 11-8v16" stroke="currentColor" stroke-width="2.4" stroke-linejoin="miter"/>
+          </svg>
+        </span>
+        <span class="brand-txt">
+          <b>subhub</b>
+          <i>node console</i>
+        </span>
+      </a>
+      <button class="rail-toggle" id="railToggle" aria-label="收起侧栏" title="收起侧栏">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>
+    </div>
+
+    <nav class="nav" id="nav" aria-label="主导航">
+      <div class="nav-group">
+        <div class="nav-label">监控</div>
+        <a class="nav-item" href="#/cockpit" data-page="cockpit">
+          <span class="ni-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13a9 9 0 1 0 18 0 9 9 0 0 0-18 0Z"/><path d="M12 13l4-4"/><path d="M3 13h2M19 13h2M12 4v2"/></svg></span>
+          <span class="ni-txt">驾驶舱</span><span class="ni-badge" id="nav-alert" hidden>0</span>
+        </a>
+        <a class="nav-item" href="#/monitor" data-page="monitor">
+          <span class="ni-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 17l5-6 4 4 4-7 5 9"/><path d="M3 21h18"/></svg></span>
+          <span class="ni-txt">监控</span>
+        </a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">资产</div>
+        <a class="nav-item" href="#/nodes" data-page="nodes">
+          <span class="ni-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg></span>
+          <span class="ni-txt">节点池</span><span class="ni-badge" id="nav-nodes" hidden>0</span>
+        </a>
+        <a class="nav-item" href="#/vault" data-page="vault">
+          <span class="ni-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8L12 3Z"/></svg></span>
+          <span class="ni-txt">收藏库</span><span class="ni-badge acid" id="nav-fav" hidden>0</span>
+        </a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">输入</div>
+        <a class="nav-item" href="#/sources" data-page="sources">
+          <span class="ni-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><path d="M4 19h16"/></svg></span>
+          <span class="ni-txt">来源</span>
+        </a>
+        <a class="nav-item" href="#/runs" data-page="runs">
+          <span class="ni-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>
+          <span class="ni-txt">运行记录</span>
+        </a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">输出</div>
+        <a class="nav-item" href="#/tokens" data-page="tokens">
+          <span class="ni-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 13a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 1 0-5.7-5.7L11 6.3"/><path d="M14 11a4 4 0 0 0-5.7 0L6 13.3a4 4 0 1 0 5.7 5.7l1.3-1.3"/></svg></span>
+          <span class="ni-txt">订阅链接</span>
+        </a>
+        <a class="nav-item" href="#/settings" data-page="settings">
+          <span class="ni-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></span>
+          <span class="ni-txt">设置</span>
+        </a>
+      </div>
+    </nav>
+
+    <div class="rail-foot">
+      <div class="sched-chip" id="schedChip">
+        <span class="led" id="schedLed"></span>
+        <div class="sc-txt">
+          <b id="schedState">自动调度</b>
+          <span id="schedNext">计算中…</span>
+        </div>
+      </div>
+      <button class="btn-run" id="btnRun">
+        <span class="run-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6"/></svg></span>
+        <span class="run-txt">立即采集</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <div class="main">
+    <header class="topbar" id="topbar">
+      <div class="tb-left">
+        <button class="icon-btn only-mobile" id="menuBtn" aria-label="菜单">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="crumbs">
+          <span class="crumb-root">subhub</span>
+          <span class="crumb-sep">/</span>
+          <span class="crumb-cur" id="crumbCur">驾驶舱</span>
+        </div>
+      </div>
+
+      <div class="tb-mid">
+        <button class="search-trigger" id="cmdBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <span>搜索节点、来源、命令…</span>
+          <kbd>⌘K</kbd>
+        </button>
+      </div>
+
+      <div class="tb-right">
+        <button class="icon-btn only-mobile" id="menuRun" aria-label="立即采集" title="立即采集">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6"/></svg>
+        </button>
+        <div class="live-chip" id="liveChip">
+          <span class="pulse-dot"></span>
+          <span id="liveTxt">实时</span>
+        </div>
+        <button class="icon-btn" id="alertBtn" aria-label="告警">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.5 21h3"/></svg>
+          <span class="dot-badge" id="alertDot" hidden></span>
+        </button>
+        <div class="clock mono" id="clock">--:--</div>
+      </div>
+    </header>
+
+    <div class="tape" id="tape" aria-hidden="true">
+      <div class="tape-track" id="tapeTrack"></div>
+    </div>
+
+    <main class="view" id="view" role="main"></main>
+
+    <footer class="foot">
+      <span class="mono">subhub v2.0</span>
+      <span class="foot-sep"></span>
+      <span id="footStat">—</span>
+      <span class="spacer"></span>
+      <span class="mono" id="footDb">—</span>
+    </footer>
+  </div>
+</div>
+
+<!-- ============ 全局浮层 ============ -->
+<div class="toast-wrap" id="toasts" aria-live="polite"></div>
+<div class="modal-root" id="modalRoot"></div>
+<div class="drawer-root" id="drawerRoot"></div>
+
+<!-- 命令面板 -->
+<div class="cmd-root" id="cmdRoot" hidden>
+  <div class="cmd-scrim" data-cmd-close></div>
+  <div class="cmd-panel" role="dialog" aria-modal="true" aria-label="命令面板">
+    <div class="cmd-input-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="cmdInput" type="text" placeholder="输入节点名、国家、或命令…" autocomplete="off" spellcheck="false">
+      <kbd>ESC</kbd>
+    </div>
+    <div class="cmd-list" id="cmdList"></div>
+    <div class="cmd-foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+      <span><kbd>↵</kbd> 打开</span>
+      <span class="mono" id="cmdCount"></span>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/vendor/gsap.min.js"></script>
+<script src="/assets/vendor/DrawSVGPlugin.min.js"></script>
+<script src="/assets/vendor/Flip.min.js"></script>
+<script src="/assets/vendor/ScrollTrigger.min.js"></script>
+<script src="/assets/vendor/CustomEase.min.js"></script>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
