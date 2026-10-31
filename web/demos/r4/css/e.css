@@ -1,0 +1,104 @@
+/* E · 瑞士出发板：白底 · SBB 红 · 纯排版零装饰 */
+* { margin: 0; box-sizing: border-box; }
+:root {
+  --paper: #FAFAF7;
+  --ink: #1A1A1A;
+  --red: #E3000F;
+  --gray: #837E76;
+  --rule: #D8D4CC;
+  --green: #00843D;
+  --amber: #A07000;
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.5 "Inter", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+}
+.mono { font-family: "JetBrains Mono", monospace; }
+.station { max-width: 1680px; margin: 0 auto; padding: 20px 36px 50px; }
+
+/* 站名牌 */
+.head { display: flex; align-items: center; gap: 26px; padding: 6px 0 18px; }
+.brand { font-weight: 800; font-size: 30px; letter-spacing: -.03em; }
+.brand span { color: var(--red); }
+.clock { font-size: 26px; font-weight: 700; letter-spacing: .04em; }
+.meta { margin-left: auto; color: var(--gray); font-size: 12.5px; letter-spacing: .06em; }
+.meta b { color: var(--ink); }
+
+/* 站台指示条 */
+.platform-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+.plt {
+  background: var(--ink); color: #fff;
+  display: flex; align-items: center; gap: 14px;
+  padding: 12px 18px;
+}
+.plt b { font: 800 34px "Space Grotesk", sans-serif; color: #fff; }
+.plt span { font-size: 12px; line-height: 1.3; opacity: .85; }
+.plt i {
+  margin-left: auto; font: 700 18px "JetBrains Mono", monospace; font-style: normal;
+  color: var(--green);
+}
+.plt i.low { color: var(--amber); }
+.plt i.out { color: var(--red); }
+
+/* 出发板：表格式排版，行即界面 */
+.board { border-top: 4px solid var(--ink); }
+.brow {
+  display: grid;
+  grid-template-columns: 84px 66px 1fr 340px 110px 110px 88px;
+  gap: 14px; align-items: center;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--rule);
+  cursor: pointer;
+  transition: background .12s;
+}
+.brow:hover { background: #F1EFE9; }
+.brow .time { font: 700 17px "Space Grotesk", sans-serif; letter-spacing: .01em; }
+.brow .time.delayed { color: var(--red); }
+.brow .plat {
+  font: 700 13px "JetBrains Mono", monospace; text-align: center;
+  border: 2px solid var(--ink); padding: 3px 0; width: 44px;
+}
+.brow .dest {
+  font-weight: 700; font-size: 15px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.brow .dest small { display: block; font-weight: 500; font-size: 11.5px; color: var(--gray); }
+.brow .via { font-size: 12px; color: var(--gray); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brow .via b { color: var(--green); font-weight: 600; }
+.brow .via b.slow { color: var(--amber); }
+.brow .best { text-align: right; font: 700 17px "Space Grotesk", sans-serif; }
+.brow .st { text-align: right; font: 700 12px "JetBrains Mono", monospace; letter-spacing: .06em; }
+.brow .st.on { color: var(--green); }
+.brow .st.vault { color: var(--red); }
+.brow .num { text-align: right; color: var(--gray); font-size: 12px; }
+
+/* 表头 */
+.bhead {
+  display: grid;
+  grid-template-columns: 84px 66px 1fr 340px 110px 110px 88px;
+  gap: 14px;
+  padding: 8px 4px 6px;
+  font: 600 10.5px "JetBrains Mono", monospace; letter-spacing: .12em;
+  color: var(--gray);
+  border-bottom: 2px solid var(--ink);
+}
+.bhead :nth-child(5), .bhead :nth-child(6), .bhead :nth-child(7) { text-align: right; }
+
+/* 页脚 */
+.foot { display: flex; justify-content: space-between; padding-top: 14px; color: var(--gray); font-size: 11px; letter-spacing: .08em; }
+
+/* 详情浮签 */
+.tab {
+  position: fixed; left: 36px; bottom: 30px; z-index: 9;
+  background: var(--ink); color: #fff;
+  padding: 14px 18px; max-width: 420px;
+  font-size: 12.5px; line-height: 1.7;
+  border-top: 4px solid var(--red);
+  display: none;
+}
+.tab.on { display: block; }
+.tab b { color: #fff; font-size: 13.5px; }
+.tab .row { display: flex; justify-content: space-between; gap: 18px; border-bottom: 1px solid rgba(255,255,255,.14); padding: 3px 0; }
+.tab .x { position: absolute; top: 8px; right: 12px; cursor: pointer; color: var(--gray); }
+.tab .x:hover { color: #fff; }

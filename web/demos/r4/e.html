@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>E · 瑞士出发板 — subhub</title>
+<link rel="stylesheet" href="css/e.css">
+</head>
+<body>
+<div class="station">
+  <header class="head">
+    <div class="brand">SUB<span>HUB</span></div>
+    <div class="clock mono" id="clock">--:--</div>
+    <div class="meta mono">
+      <span id="conn">—</span> Verbindungen · <b id="dt">—</b>
+    </div>
+  </header>
+
+  <div class="platform-strip">
+    <div class="plt"><b>04</b><span>Google<br>线路</span><i id="p-g"></i></div>
+    <div class="plt"><b>07</b><span>YouTube<br>线路</span><i id="p-y"></i></div>
+    <div class="plt"><b>11</b><span>ChatGPT<br>线路</span><i id="p-c"></i></div>
+    <div class="plt"><b>15</b><span>GitHub<br>线路</span><i id="p-h"></i></div>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <footer class="foot mono">
+    <span>SBB · Subhub Bahnhof — 所有时刻为实测到达时间</span>
+    <span id="foot-r"></span>
+  </footer>
+</div>
+<script src="js/data.js"></script>
+<script src="js/e.js"></script>
+</body>
+</html>

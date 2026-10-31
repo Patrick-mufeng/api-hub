@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>C · 节点市场晨报 — subhub</title>
+<link rel="stylesheet" href="css/c.css">
+</head>
+<body>
+<div class="paper">
+  <header class="masthead">
+    <div class="dateline">
+      <span id="date">—</span>
+      <span>THE PROXY MARKET DAILY</span>
+      <span>第 <b id="roundno">—</b> 轮 · 晨报</span>
+    </div>
+    <h1>节点市场<span class="amp">&</span>延迟观察</h1>
+    <div class="subline">SUBHUB MORNING HERALD — 每六十分钟印制一次 · 数据截至发稿</div>
+  </header>
+
+  <div class="ticker">
+    <div class="tape" id="tape"></div>
+  </div>
+
+  <main class="columns">
+    <article class="lead">
+      <div class="kicker">本报讯</div>
+      <h2>免费节点市场本轮<b id="lead-n">—</b>个节点存活，市场可用率连续回暖</h2>
+      <p class="byline">— SUBHUB 采集与实测部</p>
+      <p class="body">
+        截至发稿，本轮共采集 <b id="c-raw">—</b> 条节点线索，去重后 <b id="c-uniq">—</b> 个，
+        经端口预筛与四路目标实测，最终 <b id="c-usable">—</b> 个节点实现全目标连通。
+        最快节点由 <b id="c-fast-cc">—</b> 提供，延迟 <b id="c-fast-ms">—</b> 毫秒。
+        分析人士指出，市场整体延迟水位仍处高位（均值 <b id="c-avg">—</b>），
+        投资者应关注收藏组合的长期持有价值。
+      </p>
+      <div class="figures">
+        <div><i>在册</i><b id="f-nodes">—</b></div>
+        <div><i>存活</i><b id="f-alive">—</b></div>
+        <div><i>收藏</i><b id="f-vault">—</b></div>
+        <div><i>累计轮次</i><b id="f-rounds">—</b></div>
+      </div>
+    </article>
+
+    <aside class="col">
+      <h3 class="rule">收盘行情 <span>最快十二节点</span></h3>
+      <table class="mkts" id="mkts"></table>
+      <h3 class="rule">板块涨跌 <span>目标连通率</span></h3>
+      <div id="sectors"></div>
+    </aside>
+
+    <aside class="col">
+      <h3 class="rule">市场结构 <span>地区分布</span></h3>
+      <div id="geo"></div>
+      <h3 class="rule">电讯快报 <span>系统事件</span></h3>
+      <div class="briefs" id="briefs"></div>
+      <div class="ad">
+        <b>订阅启示</b>
+        <p>实时 / 收藏双组合订阅每二小时更新，长期跑赢大盘。详询订阅部。</p>
+      </div>
+    </aside>
+  </main>
+
+  <section class="listing">
+    <h3 class="rule">行情表 <span>存活节点全列表 · 按延迟升序 · 点击查看牌价</span></h3>
+    <table class="quotes" id="quotes"></table>
+  </section>
+</div>
+<script src="js/data.js"></script>
+<script src="js/c.js"></script>
+</body>
+</html>

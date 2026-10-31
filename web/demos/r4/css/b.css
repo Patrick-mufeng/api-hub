@@ -1,0 +1,129 @@
+/* B · 电路主板：PCB 墨绿 + 铜走线 + 丝印 */
+* { margin: 0; box-sizing: border-box; }
+:root {
+  --pcb: #0D1A14;         /* 基板 */
+  --pcb-hi: #12241B;
+  --copper: #D08B4C;      /* 铜走线 */
+  --copper-dim: #8A5A30;
+  --gold: #E8C97A;        /* 焊盘 */
+  --silk: #AFC2B4;        /* 丝印 */
+  --silk-dim: #5F7A67;
+  --green: #48E09A;       /* LED */
+  --red: #FF5A48;
+  --amber: #FFC24D;
+}
+body {
+  background: var(--pcb);
+  color: var(--silk);
+  font: 13px/1.5 "Inter", "Microsoft YaHei", sans-serif;
+  background-image:
+    radial-gradient(rgba(72,224,154,.03) 1px, transparent 1px),
+    linear-gradient(45deg, transparent 49%, rgba(208,139,76,.05) 49% 51%, transparent 51%);
+  background-size: 22px 22px, 60px 60px;
+  min-height: 100vh;
+}
+.lab { max-width: 1740px; margin: 0 auto; padding: 14px 22px 40px; }
+
+/* 丝印铭牌 */
+.silkscreen { display: flex; align-items: baseline; gap: 22px; padding: 8px 2px 16px; border-bottom: 1px solid #1D3327; }
+.logo { font: 700 20px "Space Grotesk", "Inter", sans-serif; color: var(--gold); letter-spacing: .02em; }
+.logo span { color: var(--silk); }
+.logo em { font-style: normal; font: 500 10px "JetBrains Mono", monospace; color: var(--silk-dim); letter-spacing: .14em; margin-left: 8px; }
+.title { font-size: 13px; color: var(--silk); }
+.title i { font-style: normal; color: var(--silk-dim); font-size: 12px; }
+.silkscreen nav { margin-left: auto; display: flex; gap: 4px; }
+.silkscreen a {
+  color: var(--silk-dim); text-decoration: none;
+  font: 600 11px "JetBrains Mono", monospace; letter-spacing: .12em;
+  padding: 5px 14px; border: 1px solid #1D3327; border-radius: 3px;
+}
+.silkscreen a.on { color: var(--pcb); background: var(--gold); border-color: var(--gold); }
+.silkscreen a:hover { color: var(--gold); }
+.silkscreen a.on:hover { color: var(--pcb); }
+.stamp { font: 500 10.5px "JetBrains Mono", monospace; color: var(--silk-dim); letter-spacing: .1em; border: 1px dashed var(--copper-dim); border-radius: 3px; padding: 4px 10px; transform: rotate(-2deg); }
+.stamp b { color: var(--copper); }
+
+/* 板面 */
+.board-wrap { position: relative; background: linear-gradient(160deg, var(--pcb-hi), var(--pcb) 60%); border: 1px solid #1D3327; border-radius: 10px; padding: 8px; box-shadow: inset 0 0 80px rgba(0,0,0,.5); }
+#board { width: 100%; display: block; }
+.legend { position: absolute; left: 18px; bottom: 14px; display: flex; gap: 16px; font: 500 10.5px "JetBrains Mono", monospace; color: var(--silk-dim); letter-spacing: .08em; }
+.legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 2px; }
+.legend .cu { background: var(--copper); }
+.legend .ok { background: var(--green); }
+.legend .slow { background: var(--amber); }
+.legend .fail { background: var(--red); }
+
+/* 板上元件 */
+.chip-target { cursor: default; }
+.chip-target rect.body { fill: #142A1F; stroke: var(--gold); stroke-width: 1.5; }
+.chip-target text { fill: var(--gold); font: 700 15px "Space Grotesk", sans-serif; }
+.chip-target text.cn { fill: var(--silk-dim); font: 500 10px "Inter", sans-serif; }
+.chip-target text.rate { fill: var(--green); font: 700 13px "JetBrains Mono", monospace; }
+.chip-target .pin { fill: var(--gold); }
+
+.node-ic { cursor: pointer; }
+.node-ic rect { fill: #142A1F; stroke: #2A4A38; stroke-width: 1; transition: stroke .15s; }
+.node-ic:hover rect { stroke: var(--gold); }
+.node-ic text.nm { fill: var(--silk); font: 600 10.5px "Inter", sans-serif; }
+.node-ic text.cc { fill: var(--silk-dim); font: 700 9px "JetBrains Mono", monospace; }
+.node-ic circle.led-ok { fill: var(--green); }
+.node-ic circle.led-mid { fill: var(--amber); }
+.node-ic circle.led-fail { fill: var(--red); }
+
+path.trace { fill: none; stroke: var(--copper-dim); stroke-width: 2; opacity: .5; transition: opacity .15s, stroke .15s; }
+path.trace.hot { stroke: var(--copper); opacity: 1; stroke-width: 2.5; }
+path.trace.t-ok { stroke: var(--green); }
+path.trace.t-mid { stroke: var(--amber); }
+path.trace.t-fail { stroke: var(--red); opacity: .25; stroke-dasharray: 4 4; }
+
+/* 下排模块 */
+.silks-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.module { background: rgba(18,36,27,.5); border: 1px solid #1D3327; border-radius: 8px; padding: 14px 18px; }
+.module.wide { margin-top: 14px; }
+.module h3 { font: 600 10.5px "JetBrains Mono", monospace; letter-spacing: .18em; color: var(--gold); border-bottom: 1px solid #1D3327; padding-bottom: 8px; margin-bottom: 12px; }
+.module h3 i { font-style: normal; color: var(--silk-dim); letter-spacing: .06em; }
+
+/* 自检灯 */
+.diag { display: flex; flex-direction: column; gap: 8px; }
+.drow { display: flex; align-items: center; gap: 12px; font-size: 12.5px; }
+.drow .st { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.drow .st.on { background: var(--green); box-shadow: 0 0 8px rgba(72,224,154,.5); }
+.drow .st.off { background: var(--red); box-shadow: 0 0 8px rgba(255,90,72,.4); }
+.drow .lb { width: 130px; color: var(--silk); }
+.drow .vl { font: 600 13px "JetBrains Mono", monospace; color: var(--gold); }
+
+/* 通道负载 */
+.load { display: flex; flex-direction: column; gap: 10px; }
+.lrow { display: grid; grid-template-columns: 90px 1fr 52px; gap: 10px; align-items: center; font-size: 12.5px; }
+.lrow .tr { height: 8px; background: #0A140F; border: 1px solid #1D3327; border-radius: 2px; overflow: hidden; }
+.lrow .tr i { display: block; height: 100%; background: linear-gradient(90deg, var(--copper-dim), var(--copper)); }
+.lrow .pc { font: 700 12px "JetBrains Mono", monospace; color: var(--copper); text-align: right; }
+
+/* BOM 清单 */
+.bom { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.bom th { text-align: left; font: 600 10px "JetBrains Mono", monospace; letter-spacing: .16em; color: var(--silk-dim); padding: 7px 10px; border-bottom: 1px solid #1D3327; }
+.bom td { padding: 7px 10px; border-bottom: 1px solid #16281F; color: var(--silk); }
+.bom tr:hover td { background: rgba(72,224,154,.05); cursor: pointer; }
+.bom .ref { font-family: "JetBrains Mono", monospace; color: var(--gold); font-size: 11px; }
+.bom .ms { font-family: "JetBrains Mono", monospace; font-weight: 700; }
+.ms.ok { color: var(--green); } .ms.mid { color: var(--amber); } .ms.bad { color: var(--red); }
+
+/* 视图 */
+.view { display: none; }
+.view.on { display: block; }
+
+/* 规格书浮层 */
+.spec {
+  position: fixed; right: 24px; bottom: 24px; z-index: 9;
+  width: 360px; display: none;
+  background: #10201800; background: linear-gradient(180deg, #12241B, #0D1A14);
+  border: 1px solid var(--gold); border-radius: 8px;
+  box-shadow: 0 0 0 5px rgba(13,26,20,.9), 0 20px 50px rgba(0,0,0,.6);
+  padding: 16px 18px;
+}
+.spec.on { display: block; }
+.spec h4 { font: 700 13px "Space Grotesk", sans-serif; color: var(--gold); margin-bottom: 10px; }
+.spec .kv { display: grid; grid-template-columns: 88px 1fr; gap: 4px 10px; font-size: 12px; color: var(--silk); }
+.spec .kv b { font-family: "JetBrains Mono", monospace; color: var(--gold); font-weight: 600; }
+.spec .x { position: absolute; top: 10px; right: 14px; color: var(--silk-dim); cursor: pointer; }
+.spec .x:hover { color: var(--gold); }

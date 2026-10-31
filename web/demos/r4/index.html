@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Round 4 · 前端方向提案 — subhub</title>
+<style>
+* { margin: 0; box-sizing: border-box; }
+body {
+  background: #101114; color: #E8E4DC;
+  font: 14px/1.6 "Inter", "Microsoft YaHei", sans-serif;
+  min-height: 100vh;
+  padding: 46px 44px 70px;
+}
+.wrap { max-width: 1560px; margin: 0 auto; }
+header { display: flex; align-items: baseline; gap: 18px; margin-bottom: 8px; }
+h1 { font-family: "Space Grotesk", sans-serif; font-size: 30px; letter-spacing: -.01em; }
+header .sub { color: #8A8578; font-size: 13px; }
+.note { color: #8A8578; font-size: 13px; margin-bottom: 30px; max-width: 860px; }
+.note b { color: #E8E4DC; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 22px; }
+a.card {
+  display: block; text-decoration: none; color: inherit;
+  background: #17181C; border: 1px solid #26272C; border-radius: 10px;
+  overflow: hidden; transition: transform .18s, border-color .18s;
+}
+a.card:hover { transform: translateY(-3px); border-color: #4A4B52; }
+a.card img { width: 100%; display: block; aspect-ratio: 16/9.4; object-fit: cover; object-position: top; background: #000; }
+.card .txt { padding: 15px 18px 17px; }
+.card .tag {
+  font: 700 10px "JetBrains Mono", monospace; letter-spacing: .22em;
+  color: #101114; background: #E8E4DC; border-radius: 3px; padding: 2px 8px; margin-right: 10px;
+}
+.card b { font-size: 16px; }
+.card p { color: #9B968A; font-size: 12.5px; margin-top: 5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Round 4 · 五个方向</h1><span class="sub">全部读取真实数据快照 · 可交互 · 点击进入</span></header>
+  <p class="note">本轮换的不是配色，是<b>整个界面的隐喻</b>：同一份节点×目标数据，分别在仪表座舱、电路主板、市场晨报、宣传公报、车站出发板里被重新讲述。每个 demo 都可切换视图、点节点看详情。</p>
+  <div class="grid">
+    <a class="card" href="a.html"><img src="shot-a.png" alt="A 航电座舱"><div class="txt">
+      <span class="tag">A</span><b>航电座舱</b>
+      <p>炭黑面板 + 琥珀背光读出。LED 灯柱漏斗、背光数字窗、线报事件流——像坐在机队管理台前。</p></div></a>
+    <a class="card" href="b.html"><img src="shot-b.png" alt="B 电路主板"><div class="txt">
+      <span class="tag">B</span><b>电路主板</b>
+      <p>PCB 墨绿基板 + 铜箔走线。节点是 IC 元件、目标网站是芯片，延迟即走线颜色；悬停点亮线路。</p></div></a>
+    <a class="card" href="c.html"><img src="shot-c.png" alt="C 节点市场晨报"><div class="txt">
+      <span class="tag">C</span><b>节点市场晨报</b>
+      <p>三文鱼纸 + 衬线大标题 + 三栏报纸排版。头版社论讲本轮行情，行情表列最快节点，滚动纸带像交易所。</p></div></a>
+    <a class="card" href="d.html"><img src="shot-d.png" alt="D 构成主义控制台"><div class="txt">
+      <span class="tag">D</span><b>构成主义控制台</b>
+      <p>奶油纸 + 革命红 + 巨型数字标语墙。生产漏斗像宣传队列，节点是作战名册——最有海报气质的一版。</p></div></a>
+    <a class="card" href="e.html"><img src="shot-e.png" alt="E 瑞士出发板"><div class="txt">
+      <span class="tag">E</span><b>瑞士车站出发板</b>
+      <p>白底 + SBB 红 + 纯排版零装饰。每个节点是一班列车，延迟是实测到达，停运的车次灰在那里。</p></div></a>
+  </div>
+</div>
+</body>
+</html>

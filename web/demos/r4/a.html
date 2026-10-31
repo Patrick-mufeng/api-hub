@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>A · 航电座舱 — subhub</title>
+<link rel="stylesheet" href="css/a.css">
+</head>
+<body>
+<div class="deck">
+  <header class="mast">
+    <div class="ident">
+      <span class="sig">▟</span> SUBHUB <b>FLEET CONSOLE</b>
+    </div>
+    <nav class="modes">
+      <button class="mode on" data-v="panel">PANEL</button>
+      <button class="mode" data-v="matrix">MATRIX</button>
+    </nav>
+    <div class="clock mono" id="clock">--:--:--</div>
+  </header>
+
+  <!-- 状态读出阵列 -->
+  <section class="readouts" id="readouts"></section>
+
+  <!-- 视图 1：仪表盘面 -->
+  <section class="view on" data-v="panel">
+    <div class="row2">
+      <div class="bez">
+        <h3>THRUPUT <i>· 每轮漏斗</i></h3>
+        <div class="funnel" id="funnel"></div>
+      </div>
+      <div class="bez">
+        <h3>TREND <i>· 可用数走势</i></h3>
+        <svg id="trend" viewBox="0 0 600 150" preserveAspectRatio="none"></svg>
+        <div class="axisline"><span id="trend-lo"></span><span>56 ROUNDS</span><span id="trend-hi"></span></div>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="bez">
+        <h3>TARGETS <i>· 通道连通率</i></h3>
+        <div id="targets"></div>
+      </div>
+      <div class="bez">
+        <h3>WIRE <i>· 事件记录</i></h3>
+        <div class="wire" id="wire"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 视图 2：节点矩阵 -->
+  <section class="view" data-v="matrix">
+    <div class="bez">
+      <h3>NODE MATRIX <i>· 存活节点 · 按最佳延迟排列</i></h3>
+      <div class="mhead" id="mhead"></div>
+      <div class="mbody" id="mbody"></div>
+    </div>
+  </section>
+
+  <div class="pop" id="pop"></div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/a.js"></script>
+</body>
+</html>

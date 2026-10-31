@@ -1,0 +1,150 @@
+/* A · 航电座舱：炭黑面板 + 琥珀背光读出 */
+* { margin: 0; box-sizing: border-box; }
+:root {
+  --panel: #1B1E22;      /* 面板 */
+  --panel2: #212529;     /* 凹陷区 */
+  --bezel: #2E3238;      /* 边框 */
+  --amber: #FFB000;      /* 主背光 */
+  --green: #3DDC84;      /* 正常背光 */
+  --red: #FF5C33;        /* 告警背光 */
+  --dim: #7A828C;        /* 刻印字 */
+  --glow: 0 0 8px rgba(255, 176, 0, .35);
+}
+body {
+  background: #141619;
+  color: #D8DCE1;
+  font: 13px/1.5 "Inter", "Microsoft YaHei", sans-serif;
+  min-height: 100vh;
+  background-image: radial-gradient(rgba(255,255,255,.028) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+.mono { font-family: "JetBrains Mono", Consolas, monospace; }
+
+.deck { max-width: 1740px; margin: 0 auto; padding: 14px 20px 40px; }
+
+/* 顶栏：铭牌 + 模式开关 */
+.mast { display: flex; align-items: center; gap: 18px; padding: 10px 4px 14px; }
+.ident { font-family: "JetBrains Mono", monospace; font-size: 15px; letter-spacing: .12em; color: var(--amber); text-shadow: var(--glow); }
+.ident b { color: var(--dim); font-weight: 500; letter-spacing: .18em; font-size: 11px; margin-left: 6px; }
+.sig { color: var(--green); text-shadow: 0 0 8px rgba(61,220,132,.4); }
+.modes { margin-left: auto; display: flex; border: 1px solid var(--bezel); border-radius: 3px; overflow: hidden; }
+.mode {
+  background: var(--panel); color: var(--dim);
+  border: none; border-right: 1px solid var(--bezel);
+  font: 600 11px "JetBrains Mono", monospace; letter-spacing: .14em;
+  padding: 7px 18px; cursor: pointer;
+}
+.mode:last-child { border-right: none; }
+.mode.on { color: #141619; background: var(--amber); box-shadow: var(--glow); }
+.clock { margin-left: 14px; font-size: 15px; color: var(--green); text-shadow: 0 0 8px rgba(61,220,132,.35); }
+
+/* 读出窗口阵列 */
+.readouts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+.rw {
+  background: linear-gradient(180deg, #101214, #16191c);
+  border: 1px solid var(--bezel); border-radius: 4px;
+  padding: 14px 18px 12px; position: relative;
+  box-shadow: inset 0 0 24px rgba(0,0,0,.5);
+}
+.rw .lab {
+  font: 600 10px "JetBrains Mono", monospace; letter-spacing: .2em;
+  color: var(--dim);
+  border-bottom: 1px solid #2A2E34; padding-bottom: 6px; margin-bottom: 8px;
+  display: flex; justify-content: space-between;
+}
+.rw .val { font-family: "JetBrains Mono", monospace; font-size: 46px; font-weight: 700; line-height: 1; color: var(--amber); text-shadow: var(--glow); }
+.rw.g .val { color: var(--green); text-shadow: 0 0 8px rgba(61,220,132,.35); }
+.rw .sub { font-size: 11px; color: var(--dim); margin-top: 7px; }
+.rw .led { position: absolute; top: 14px; right: 14px; width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px rgba(61,220,132,.6); animation: blink 2.4s infinite; }
+@keyframes blink { 50% { opacity: .45; } }
+
+/* 面板框 */
+.bez {
+  background: var(--panel);
+  border: 1px solid var(--bezel); border-radius: 4px;
+  padding: 12px 16px 14px;
+  margin-bottom: 12px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.03);
+}
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bez h3 {
+  font: 600 10.5px "JetBrains Mono", monospace; letter-spacing: .2em;
+  color: var(--green); text-shadow: 0 0 6px rgba(61,220,132,.3);
+  border-bottom: 1px solid #2A2E34; padding-bottom: 7px; margin-bottom: 12px;
+}
+.bez h3 i { font-style: normal; color: var(--dim); letter-spacing: .08em; }
+
+/* 漏斗：五段指示灯柱 */
+.funnel { display: flex; align-items: flex-end; gap: 10px; padding-top: 4px; }
+.fstep { flex: 1; text-align: center; }
+.fstep .bar { height: 10px; background: #2A2E34; border-radius: 2px; overflow: hidden; margin-bottom: 8px; }
+.fstep .bar i { display: block; height: 100%; background: var(--amber); box-shadow: var(--glow); }
+.fstep .n { font: 700 24px "JetBrains Mono", monospace; color: #E8D5AD; }
+.fstep .t { font-size: 11px; color: var(--dim); letter-spacing: .1em; margin-top: 3px; }
+
+/* 走势：琥珀线 */
+#trend { width: 100%; height: 150px; display: block; }
+#trend path.line { fill: none; stroke: var(--amber); stroke-width: 2; filter: drop-shadow(0 0 3px rgba(255,176,0,.5)); }
+#trend path.area { fill: rgba(255,176,0,.08); }
+#trend line.grid { stroke: #2A2E34; stroke-width: 1; }
+.axisline { display: flex; justify-content: space-between; font: 10px "JetBrains Mono", monospace; color: var(--dim); padding-top: 6px; }
+
+/* 通道读出 */
+.tgt { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid #24282D; }
+.tgt:last-child { border: none; }
+.tgt .nm { width: 110px; color: #C9CDD3; font-size: 12.5px; }
+.tgt .meter { flex: 1; height: 14px; background: #101214; border: 1px solid #2A2E34; border-radius: 2px; overflow: hidden; }
+.tgt .meter i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--green) 0 6px, #1E9E62 6px 8px); box-shadow: 0 0 6px rgba(61,220,132,.4); transition: width .6s; }
+.tgt .pc { font: 700 14px "JetBrains Mono", monospace; color: var(--green); width: 64px; text-align: right; }
+
+/* 事件线报 */
+.wire { max-height: 208px; overflow: auto; }
+.wrow { display: flex; gap: 10px; padding: 5px 0; border-bottom: 1px dashed #24282D; font-size: 12px; }
+.wrow .tm { font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--dim); flex: none; padding-top: 1px; }
+.wrow.lv-warn .ms { color: var(--amber); }
+.wrow.lv-critical .ms { color: var(--red); }
+.wrow .ms { color: #B9BEC5; }
+
+/* 矩阵 */
+.mhead, .mrow { display: flex; align-items: center; }
+.mhead {
+  font: 600 10px "JetBrains Mono", monospace; letter-spacing: .16em; color: var(--dim);
+  background: #101214; border: 1px solid #2A2E34; border-radius: 2px;
+  padding: 0 12px; line-height: 30px;
+  position: sticky; top: 0;
+}
+.mbody { max-height: 480px; overflow: auto; border: 1px solid #2A2E34; border-top: none; }
+.mrow { padding: 0 12px; height: 38px; border-bottom: 1px solid #22262B; font-size: 12.5px; cursor: pointer; }
+.mrow:hover { background: #23272C; }
+.c-id { width: 250px; display: flex; align-items: center; gap: 9px; min-width: 0; }
+.c-id .cc { font: 700 11px "JetBrains Mono", monospace; color: var(--dim); width: 26px; }
+.c-id .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #C9CDD3; }
+.c-tp { width: 90px; }
+.c-tp span { font: 600 10px "JetBrains Mono", monospace; color: var(--dim); border: 1px solid #2A2E34; padding: 1px 6px; border-radius: 2px; }
+.c-t { width: 110px; text-align: center; font: 600 13px "JetBrains Mono", monospace; }
+.c-t.ok { color: var(--green); }
+.c-t.mid { color: var(--amber); }
+.c-t.bad { color: var(--red); }
+.c-best { width: 100px; text-align: right; font: 700 14px "JetBrains Mono", monospace; color: var(--amber); text-shadow: var(--glow); }
+.c-st { width: 110px; text-align: right; font-size: 11px; color: var(--dim); }
+.c-st b { color: var(--green); font-weight: 600; }
+
+/* 详情浮窗 */
+.pop {
+  position: fixed; right: 26px; bottom: 26px; z-index: 9;
+  width: 380px; display: none;
+  background: linear-gradient(180deg, #101214, #16191c);
+  border: 1px solid var(--amber); border-radius: 4px;
+  box-shadow: 0 0 0 4px #141619, 0 0 40px rgba(255,176,0,.12);
+  padding: 16px 18px;
+}
+.pop.on { display: block; }
+.pop h4 { font: 700 13px "JetBrains Mono", monospace; color: var(--amber); letter-spacing: .06em; margin-bottom: 10px; }
+.pop .kv { display: grid; grid-template-columns: 92px 1fr; gap: 4px 10px; font-size: 12px; color: #B9BEC5; }
+.pop .kv b { font-family: "JetBrains Mono", monospace; color: #E8D5AD; font-weight: 600; }
+.pop .x { position: absolute; top: 10px; right: 12px; color: var(--dim); cursor: pointer; font-size: 14px; }
+.pop .x:hover { color: var(--amber); }
+
+/* 视图切换 */
+.view { display: none; }
+.view.on { display: block; }

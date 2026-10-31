@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>D · 构成主义控制台 — subhub</title>
+<link rel="stylesheet" href="css/d.css">
+</head>
+<body>
+<div class="sheet">
+  <header class="banner">
+    <div class="bar-red"></div>
+    <div class="mast">
+      <div class="mark">SUBHUB<br>КОНТРОЛЬ</div>
+      <div class="slogan">每 小 时 · 测 量 一 次<br><span>ВСЕ УЗЛЫ ДОЛЖНЫ БЫТЬ ПРОВЕРЕНЫ</span></div>
+      <div class="stamp">第 <b id="rn">—</b> 号公报</div>
+    </div>
+    <div class="bar-black"></div>
+  </header>
+
+  <section class="wall">
+    <div class="stat hero"><i>本轮可用</i><b id="n-usable">—</b><u>全目标连通的节点</u></div>
+    <div class="stat"><i>在册总数</i><b id="n-nodes">—</b><u>节点池</u></div>
+    <div class="stat"><i>预筛通过</i><b id="n-pre">—</b><u>端口实测</u></div>
+    <div class="stat red"><i>收藏组合</i><b id="n-vault">—</b><u>长期持有</u></div>
+  </section>
+
+  <section class="board">
+    <div class="left">
+      <div class="h"><span>/fast-track</span> 最快前十二名</div>
+      <ol class="fast" id="fast"></ol>
+      <div class="h"><span>/queue</span> 生产漏斗</div>
+      <div class="pipe" id="pipe"></div>
+    </div>
+    <div class="right">
+      <div class="h"><span>/targets</span> 四条战线</div>
+      <div class="fronts" id="fronts"></div>
+      <div class="h"><span>/bulletin</span> 公报摘要</div>
+      <div class="bulletin" id="bulletin"></div>
+    </div>
+  </section>
+
+  <section class="roster">
+    <div class="h"><span>/roster</span> 全体可用节点名册 · 点击查看作战卡</div>
+    <table class="list" id="list"></table>
+  </section>
+
+  <div class="card" id="card"></div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/d.js"></script>
+</body>
+</html>
