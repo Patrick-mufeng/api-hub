@@ -1,117 +1,100 @@
 # -*- coding: utf-8 -*-
-"""后台调度器：全自动定时跑批 + 静默时段 + 重启恢复 + 下次运行预告"""
+"""调度器：定时跑批 + 手动触发 + 启动恢复
+
+- 每 5 秒醒来检查一次；到点即以 schedule 触发跑一轮，跑完重算下次时间
+- 手动触发立即开跑，不打断既定节奏（下次时间不变）
+- 进程异常退出会留下僵尸 running 轮次，启动时统一收尾为 interrupted
+"""
 from __future__ import annotations
 
 import threading
 import time
-import traceback
 
-from . import db
+from . import db, engine
 
-
-class Scheduler:
-    def __init__(self, runner):
-        """runner(trigger: str) -> bool  返回是否成功启动"""
-        self.runner = runner
-        self.thread: threading.Thread | None = None
-        self.stop_flag = threading.Event()
-        self.next_at: float = 0.0
-        self.last_attempt: float = 0.0
-        self.last_error: str = ""
-        self.enabled = True
-        self.interval = 180
-
-    def start(self):
-        if self.thread and self.thread.is_alive():
-            return
-        self.stop_flag.clear()
-        self.thread = threading.Thread(target=self._loop, name="subhub-scheduler", daemon=True)
-        self.thread.start()
-
-    def stop(self):
-        self.stop_flag.set()
-
-    def _in_quiet(self, cfg: dict) -> bool:
-        qs = (cfg.get("quiet_start") or "").strip()
-        qe = (cfg.get("quiet_end") or "").strip()
-        if not qs or not qe:
-            return False
-        try:
-            sh, sm = [int(x) for x in qs.split(":")]
-            eh, em = [int(x) for x in qe.split(":")]
-        except Exception:
-            return False
-        now = time.localtime()
-        cur = now.tm_hour * 60 + now.tm_min
-        start = sh * 60 + sm
-        end = eh * 60 + em
-        if start == end:
-            return False
-        if start < end:
-            return start <= cur < end
-        return cur >= start or cur < end
-
-    def _loop(self):
-        time.sleep(8)  # 启动后先让服务稳定
-        while not self.stop_flag.is_set():
-            try:
-                cfg = db.get_settings()
-                self.enabled = str(cfg.get("auto_enabled", "1")) == "1"
-                self.interval = max(5, int(cfg.get("auto_interval", 180) or 180))
-                if not self.enabled:
-                    self.next_at = 0
-                    self.stop_flag.wait(10)
-                    continue
-                if self._in_quiet(cfg):
-                    self.next_at = 0
-                    self.stop_flag.wait(20)
-                    continue
-
-                now = time.time()
-                with db.conn() as c:
-                    last = c.execute("SELECT finished FROM runs WHERE status='done' ORDER BY id DESC LIMIT 1").fetchone()
-                last_ts = last["finished"] if last else 0
-                base = max(last_ts, self.last_attempt)
-                if self.next_at <= 0:
-                    self.next_at = base + self.interval * 60
-                if now >= self.next_at:
-                    ok = self.runner("schedule")
-                    self.last_attempt = time.time()
-                    if ok:
-                        self.next_at = time.time() + self.interval * 60
-                    else:
-                        self.next_at = time.time() + 60
-            except Exception as e:
-                self.last_error = f"{type(e).__name__}: {e}"
-                self.next_at = time.time() + 120
-            self.stop_flag.wait(10)
-
-    def status(self) -> dict:
-        return {
-            "enabled": self.enabled,
-            "interval": self.interval,
-            "next_at": self.next_at,
-            "in": max(0, int(self.next_at - time.time())) if self.next_at else 0,
-            "error": self.last_error,
-        }
+_timer: threading.Timer | None = None
+_lock = threading.Lock()
 
 
-SCHED: Scheduler | None = None
+def _log_event(msg: str, level: str = "info"):
+    try:
+        db.log_event("system", msg, level)
+    except Exception:
+        pass
 
 
-def schedule_payload(ctx) -> str:
-    """每轮结束的推送内容"""
+def recover():
+    """启动恢复：收尾僵尸 running 轮次，重排下一次调度"""
     with db.conn() as c:
-        alive = c.execute("SELECT COUNT(*) c FROM nodes WHERE dead_streak=0 AND blocked=0").fetchone()["c"]
-        tops = c.execute("""SELECT name,delay,score FROM nodes WHERE dead_streak=0 AND score>0
-                            ORDER BY score DESC LIMIT 3""").fetchall()
-        alerts = c.execute("SELECT COUNT(*) c FROM alerts WHERE acked=0").fetchone()["c"]
-    lines = [
-        "subhub 本轮完成",
-        f"原始 {ctx.raw} → 去重 {ctx.uniq} → TCP {ctx.tcp} → 可用 {ctx.live}",
-        f"深度探测 {ctx.deep} · 平均分 {ctx.score_avg}",
-        f"当前可用 {alive} · 未读告警 {alerts}",
-    ]
-    if tops:
-        lines.append("TOP: " + " | ".join(f"{t['name']} {t['delay']}ms {t['score']}分" for t in tops))
-    return "\n".join(lines)
+        rows = c.execute("SELECT id FROM rounds WHERE status='running'").fetchall()
+        if rows:
+            c.execute("UPDATE rounds SET status='interrupted',finished=? WHERE status='running'",
+                      (time.time(),))
+            c.commit()
+        if rows:
+            _log_event(f"启动恢复：收尾 {len(rows)} 个中断轮次")
+    interval = int(db.get_setting("run_interval_min", 60))
+    with db.conn() as c:
+        last = c.execute("SELECT MAX(started) m FROM rounds").fetchone()["m"] or 0
+        c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('next_run_at',?)",
+                  (str(max(time.time(), last + interval * 60)),))
+        c.commit()
+    _log_event("调度器就绪")
+
+
+def next_run_at() -> float:
+    try:
+        return float(db.get_setting("next_run_at", 0) or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _loop():
+    global _timer
+    try:
+        if not engine.STATE.get("running"):
+            interval = int(db.get_setting("run_interval_min", 60))
+            nxt = next_run_at()
+            now = time.time()
+            if nxt and now >= nxt:
+                try:
+                    engine.run_round("schedule")
+                except Exception as e:
+                    _log_event(f"调度轮次失败：{type(e).__name__}: {e}", "error")
+                with db.conn() as c:
+                    c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('next_run_at',?)",
+                              (str(time.time() + interval * 60),))
+                    c.commit()
+    except Exception:
+        pass
+    with _lock:
+        _timer = threading.Timer(5.0, _loop)
+        _timer.daemon = True
+        _timer.start()
+
+
+def manual_run() -> tuple[bool, str]:
+    """手动触发：不打断调度节奏。已在跑则拒绝。"""
+    if engine.STATE.get("running"):
+        return False, "已有轮次在运行"
+    t = threading.Thread(target=engine.run_round, args=("manual",), daemon=True)
+    t.start()
+    return True, "已触发"
+
+
+def start():
+    recover()
+    with _lock:
+        global _timer
+        if _timer is None:
+            _timer = threading.Timer(5.0, _loop)
+            _timer.daemon = True
+            _timer.start()
+
+
+def stop():
+    with _lock:
+        global _timer
+        if _timer:
+            _timer.cancel()
+            _timer = None
