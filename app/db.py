@@ -143,7 +143,7 @@ CREATE TABLE IF NOT EXISTS settings (
 DEFAULT_SETTINGS = {
     "run_interval_min": 60,
     "prescreen_timeout": 3.0,
-    "test_concurrency": 24,
+    "test_concurrency": 40,
     "listener_batch": 800,
     "tg_pages": 2,
     # 收藏引擎
