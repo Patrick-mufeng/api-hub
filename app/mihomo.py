@@ -46,7 +46,8 @@ class Mihomo:
         self.control_port = self.base_port - 1
         self.cfg = {
             "mixed-port": self.base_port, "allow-lan": False, "mode": "global",
-            "log-level": "silent", "ipv6": False,
+            # error 级别足够安静，又能让「proxy N 解析失败」进日志，供二分排查定位毒节点
+            "log-level": "error", "ipv6": False,
             "external-controller": f"127.0.0.1:{self.control_port}",
             "proxies": proxies, "listeners": self.listeners,
         }

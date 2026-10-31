@@ -260,6 +260,8 @@ def _run_round_body(ctx: Ctx, cfg: dict, round_id: int):
             res = _matrix_batch(batch, targets, conc, ctx)
             results.update(res)
             ctx.stage("matrix", 0.62 + 0.3 * (bi + 1) / len(batches))
+            if bi < len(batches) - 1:
+                time.sleep(1.5)  # 让上一批监听端口离开 TIME_WAIT
 
     # ---- 6. 结果落库 + 连败/连胜计数 ----
     ctx.stage("store_results", 0.93)
@@ -267,7 +269,7 @@ def _run_round_body(ctx: Ctx, cfg: dict, round_id: int):
     with db.conn() as c:
         for n in all_nodes:
             nid = n["id"]
-            if nid in results:
+            if results.get(nid):
                 per = results[nid]
                 ok_ms = [v["ms"] for v in per.values() if v.get("ok") and v.get("ms")]
                 alive = 1 if ok_ms else 0
@@ -300,10 +302,11 @@ def _run_round_body(ctx: Ctx, cfg: dict, round_id: int):
                              pass_streak=0,fail_streak=fail_streak+1,last_error='prescreen fail' WHERE id=?""",
                           (now, nid))
         usable = c.execute("SELECT COUNT(*) FROM nodes WHERE alive=1").fetchone()[0]
+        tested_n = sum(1 for v in results.values() if v)
         c.execute("UPDATE rounds SET raw=?,uniq=?,prescreen=?,tested=?,usable=? WHERE id=?",
-                  (len(raw), len(uniq), len(survivors), len(results), usable, round_id))
+                  (len(raw), len(uniq), len(survivors), tested_n, usable, round_id))
         c.commit()
-    ctx.log(f"本轮可用 {usable} 个（实测 {len(results)}/{len(survivors)}）")
+    ctx.log(f"本轮可用 {usable} 个（实测 {sum(1 for v in results.values() if v)}/{len(survivors)}）")
 
     # ---- 7. 收藏引擎 ----
     ctx._type = "vault"
@@ -316,9 +319,14 @@ def _run_round_body(ctx: Ctx, cfg: dict, round_id: int):
 
 
 def _matrix_batch(batch: list[dict], targets: list[dict], conc: int, ctx: Ctx) -> dict[int, dict]:
-    """一个 mihomo 实例测一批节点。返回 {node_id: {target_id: {"ok":bool,"ms":int,"err":str}}}"""
+    """一个 mihomo 实例测一批节点。返回 {node_id: {target_id: {"ok":bool,"ms":int,"err":str}}}
+
+    只返回真正测过的节点：起不来时按未测处理（冻结连败计数），绝不能记成失败。
+    mihomo 是「一个 proxy 解析失败，整份配置作废」——批次起不来时二分排查，
+    把毒节点隔离出去，好节点照常测试（v2 验证过的方案）。
+    """
     proxies = []
-    index = {}  # mihomo name -> node_id
+    ids: list[int] = []  # 位置 i -> node_id（work 按位置取）
     used = set()
     for n in batch:
         p = dict(n["_proxy"])
@@ -327,44 +335,88 @@ def _matrix_batch(batch: list[dict], targets: list[dict], conc: int, ctx: Ctx) -
         used.add(name)
         p["name"] = name
         proxies.append(p)
-        index[name] = n["id"]
-    out: dict[int, dict] = {nid: {} for nid in index.values()}
+        ids.append(n["id"])
+    out: dict[int, dict] = {}
 
-    def work(i: int, name: str):
-        nid = index[name]
-        port = mh.port_for(i)
+    def work(i: int, port: int):
+        nid = ids[i]
         s = requests.Session()
         s.trust_env = False
         s.proxies = {}
         px = {"http": f"http://127.0.0.1:{port}", "https": f"http://127.0.0.1:{port}"}
+        res = {}
         for t in targets:
             t0 = time.perf_counter()
             try:
                 s.get(t["url"], proxies=px, timeout=(5, float(t["timeout_s"])),
                       allow_redirects=True, stream=False)
                 ms = int((time.perf_counter() - t0) * 1000)
-                out[nid][t["id"]] = {"ok": True, "ms": ms, "err": ""}
+                res[t["id"]] = {"ok": True, "ms": ms, "err": ""}
             except requests.exceptions.Timeout:
-                out[nid][t["id"]] = {"ok": False, "ms": None, "err": "timeout"}
+                res[t["id"]] = {"ok": False, "ms": None, "err": "timeout"}
             except Exception as e:
-                out[nid][t["id"]] = {"ok": False, "ms": None, "err": type(e).__name__}
+                res[t["id"]] = {"ok": False, "ms": None, "err": type(e).__name__}
+        if res:
+            out[nid] = res
 
-    try:
-        with mihomo.Mihomo(proxies) as mh:
-            if not mh.ready:
-                ctx.log("mihomo 未能就绪，本批次跳过（检查 mihomo.log）")
-                return out
-            done = 0
-            with ThreadPoolExecutor(max_workers=conc) as ex:
-                futs = [ex.submit(work, i, p["name"]) for i, p in enumerate(proxies)]
-                for fut in as_completed(futs):
-                    fut.result()
-                    done += 1
-                    if done % 20 == 0:
-                        ctx.log(f"  已测 {done}/{len(proxies)}")
-    except Exception as e:
-        ctx.log(f"矩阵批次失败：{type(e).__name__}: {e}")
+    if not _start_instance(proxies, work, conc, ctx):
+        # 配置被拒：二分排查。太小的批次整体隔离。
+        if len(batch) <= 4:
+            ctx.log(f"二分到 {len(batch)} 个节点仍失败，隔离：{[n['fp'][:8] for n in batch]}")
+            with db.conn() as c:
+                for n in batch:
+                    c.execute("UPDATE nodes SET last_error='mihomo config reject' WHERE id=?", (n["id"],))
+                c.commit()
+            return {}
+        mid = len(batch) // 2
+        ctx.log(f"配置被拒，二分排查：{len(batch)} → {mid} + {len(batch) - mid}")
+        left = _matrix_batch(batch[:mid], targets, conc, ctx)
+        right = _matrix_batch(batch[mid:], targets, conc, ctx)
+        left.update(right)
+        return left
     return out
+
+
+def _start_instance(proxies: list[dict], work, conc: int, ctx: Ctx) -> bool:
+    """起 mihomo 并跑完全部 work(i, port)。成功返回 True；两起两败返回 False。
+    Windows 上刚退出的实例留下一堆 TIME_WAIT 监听端口，紧跟着重启可能
+    撞上绑定失败，所以给 2 次机会（换随机端口）。"""
+    for attempt in range(1, 3):
+        try:
+            with mihomo.Mihomo(proxies) as mh:
+                if not mh.ready:
+                    tail = _mihomo_log_tail(mh)
+                    ctx.log(f"mihomo 第 {attempt} 次未就绪（端口 {mh.base_port}）{tail}")
+                    time.sleep(1.5 * attempt)
+                    continue
+                done = 0
+                with ThreadPoolExecutor(max_workers=conc) as ex:
+                    futs = [ex.submit(work, i, mh.port_for(i)) for i in range(len(proxies))]
+                    for fut in as_completed(futs):
+                        fut.result()
+                        done += 1
+                        if done % 20 == 0:
+                            ctx.log(f"  已测 {done}/{len(proxies)}")
+                return True
+        except Exception as e:
+            ctx.log(f"矩阵批次异常（第 {attempt} 次）：{type(e).__name__}: {e}")
+            time.sleep(1.5 * attempt)
+    return False
+
+
+def _mihomo_log_tail(mh) -> str:
+    """读 mihomo 日志尾部，定位毒节点（log-level 需为 error 才有解析报错）"""
+    try:
+        f = mh.work / "mihomo.log"
+        if f.exists():
+            lines = [ln for ln in f.read_text("utf-8", errors="replace").splitlines() if ln.strip()]
+            for ln in lines[-5:]:
+                if "proxy" in ln.lower() or "error" in ln.lower() or "decode" in ln.lower():
+                    return f"：{ln[:160]}"
+            return f"：{lines[-1][:160]}" if lines else ""
+    except Exception:
+        pass
+    return ""
 
 
 def _evaluate_alerts(cfg: dict, round_id: int, raw: int, prescreen: int):
@@ -405,8 +457,8 @@ def _evaluate_alerts(cfg: dict, round_id: int, raw: int, prescreen: int):
 def _finish_round(ctx: Ctx, cfg: dict, round_id: int, error: str):
     status = "failed" if error else ("done" if not ctx.cancelled else "interrupted")
     with db.conn() as c:
-        c.execute("UPDATE rounds SET finished=?,status=?,error=? WHERE id=?",
-                  (time.time(), status, error[:500], round_id))
+        c.execute("UPDATE rounds SET finished=?,status=?,error=?,log=? WHERE id=?",
+                  (time.time(), status, error[:500], "\n".join(ctx.lines)[-60000:], round_id))
         if ctx.events:
             c.executemany(
                 "INSERT INTO events(ts,type,level,node_id,round_id,message,data) VALUES(?,?,?,?,?,?,?)",
