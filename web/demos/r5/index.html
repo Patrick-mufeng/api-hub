@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Round 5 · 精致产品风 — subhub</title>
+<style>
+* { margin: 0; box-sizing: border-box; }
+body {
+  background: #0B0B10; color: #ECECF2;
+  font: 14px/1.6 "Inter", "Microsoft YaHei", sans-serif;
+  min-height: 100vh; padding: 46px 44px 70px;
+  background-image: radial-gradient(ellipse 900px 400px at 50% -100px, rgba(139,124,247,.14), transparent);
+}
+.wrap { max-width: 1560px; margin: 0 auto; }
+header { display: flex; align-items: baseline; gap: 18px; margin-bottom: 8px; }
+h1 { font-family: "Space Grotesk", sans-serif; font-size: 30px; letter-spacing: -.01em; }
+header .sub { color: #8A8A96; font-size: 13px; }
+.note { color: #8A8A96; font-size: 13px; margin-bottom: 30px; max-width: 900px; }
+.note b { color: #ECECF2; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 22px; }
+a.card {
+  display: block; text-decoration: none; color: inherit;
+  background: #15151B; border: 1px solid #26262E; border-radius: 12px;
+  overflow: hidden; transition: transform .18s, border-color .18s, box-shadow .18s;
+}
+a.card:hover { transform: translateY(-3px); border-color: #4A4A56; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+a.card img { width: 100%; display: block; aspect-ratio: 16/9.4; object-fit: cover; object-position: top; background: #000; }
+.card .txt { padding: 15px 18px 17px; }
+.card .tag {
+  font: 700 10px "JetBrains Mono", monospace; letter-spacing: .2em;
+  background: linear-gradient(90deg, #8B7CF7, #5EE6D0);
+  color: #0B0B10; border-radius: 3px; padding: 2px 8px; margin-right: 10px;
+}
+.card b { font-size: 16px; }
+.card p { color: #9A9AA6; font-size: 12.5px; margin-top: 5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Round 5 · 精致产品风</h1><span class="sub">五个方向 · 真实数据 · 可交互</span></header>
+  <p class="note">这轮不做主题化隐喻，做<b>当代产品级的精致感</b>——Linear / Vercel / Apple Bento 谱系。同构布局下的五种质感：暗夜玻璃、纯白排版、彩色便当、粗野撞色、极光渐变。</p>
+  <div class="grid">
+    <a class="card" href="a.html"><img src="shot-a.png" alt="A 曜石"><div class="txt">
+      <span class="tag">A</span><b>曜石 Obsidian</b>
+      <p>极深底 + 顶部紫罗兰辉光 + 玻璃面板。渐变大标题、发光终点圆点、hover 紫色微光——Linear 质感。</p></div></a>
+    <a class="card" href="b.html"><img src="shot-b.png" alt="B 日冕"><div class="txt">
+      <span class="tag">B</span><b>日冕 Geist</b>
+      <p>纯白 + 发丝线 + 黑色大数 + 翡翠信号色。零装饰零阴影，全部排版功力，Vercel 仪表盘质感。</p></div></a>
+    <a class="card" href="c.html"><img src="shot-c.png" alt="C 便当格"><div class="txt">
+      <span class="tag">C</span><b>便当格 Bento</b>
+      <p>薄荷/天蓝/杏色/柠檬彩色圆角瓷砖，大数字自带迷你走势图——Apple 发布会 Bento 质感。</p></div></a>
+    <a class="card" href="d.html"><img src="shot-d.png" alt="D 新粗野"><div class="txt">
+      <span class="tag">D</span><b>新粗野 Neo-Brutalist</b>
+      <p>3px 黑边 + 6px 硬阴影 + 黄/蓝/粉撞色 + 150px 巨字。延迟值做成色块筹码，顶部跑马灯。</p></div></a>
+    <a class="card" href="e.html"><img src="shot-e.png" alt="E 极光夜航"><div class="txt">
+      <span class="tag">E</span><b>极光夜航 Aurora</b>
+      <p>深海军蓝 + canvas 实时极光带 + 全谱渐变发光图表。「今夜 57 条通道穿越极光」。</p></div></a>
+  </div>
+</div>
+</body>
+</html>

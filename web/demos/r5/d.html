@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>D · 新粗野 — subhub</title>
+<link rel="stylesheet" href="css/d.css">
+</head>
+<body>
+<div class="marquee"><span id="mq"></span></div>
+<div class="wrap">
+  <header class="hd">
+    <div class="logo">SUB★HUB</div>
+    <div class="mono" id="gen"></div>
+  </header>
+
+  <div class="hero">
+    <div class="bigcard yellow">
+      <span class="lab">本轮可用</span>
+      <b class="giant" id="h-alive">—</b>
+      <span class="foot">全目标实测连通 · 实时</span>
+    </div>
+    <div class="col2">
+      <div class="bigcard"><span class="lab">在册</span><b class="big" id="h-nodes">—</b></div>
+      <div class="bigcard blue"><span class="lab">收藏</span><b class="big" id="h-vault">—</b></div>
+      <div class="bigcard pink"><span class="lab">最快</span><b class="big" id="h-fast">—</b><span class="foot" id="h-fastcc"></span></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="panel wide">
+      <div class="p-h">延迟色阶表 / LATENCY GRID <span class="mono" id="cnt"></span></div>
+      <div class="lhead mono"><span>NODE</span><span>CC</span><span>TYPE</span>
+        <span>GO</span><span>YT</span><span>GPT</span><span>HUB</span><span>BEST</span></div>
+      <div id="grid"></div>
+    </div>
+    <div class="sidecol">
+      <div class="panel">
+        <div class="p-h">连通率 / RATES</div>
+        <div class="rates" id="rates"></div>
+      </div>
+      <div class="panel black">
+        <div class="p-h inv">事件 / WIRES</div>
+        <div class="wires" id="wires"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="card" id="card"></div>
+<script src="js/data.js"></script>
+<script src="js/d.js"></script>
+</body>
+</html>

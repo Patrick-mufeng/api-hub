@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>B · 日冕 — subhub</title>
+<link rel="stylesheet" href="css/b.css">
+</head>
+<body>
+<header class="hd">
+  <div class="wrap hd-in">
+    <div class="brand">▲ subhub</div>
+    <nav><a class="on" href="#" data-v="main">总览</a><a href="#" data-v="nodes">节点</a></nav>
+    <div class="hd-r mono">v4 · 1920</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="view on" data-v="main">
+    <div class="statline">
+      <div class="s"><b id="a1">—</b><span>可用节点</span></div>
+      <div class="s"><b id="a2">—</b><span>在册</span></div>
+      <div class="s"><b id="a3">—</b><span>收藏</span></div>
+      <div class="s"><b id="a4">—</b><span>最快 ms</span></div>
+      <div class="s"><b id="a5">—</b><span>均值 ms</span></div>
+    </div>
+
+    <div class="duo">
+      <div class="card">
+        <div class="c-h"><b>每轮可用数</b><span class="mono" id="tr-range">56 rounds</span></div>
+        <svg id="chart" viewBox="0 0 760 220" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="card">
+        <div class="c-h"><b>漏斗</b><span class="mono">raw → usable</span></div>
+        <div class="fun" id="fun"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="c-h"><b>目标连通率</b><span class="mono">per target</span></div>
+      <div class="rates" id="rates"></div>
+    </div>
+  </section>
+
+  <section class="view" data-v="nodes">
+    <div class="list-hd">
+      <h2>全部存活节点</h2>
+      <div class="tabs mono"><button class="on" data-f="all">all</button><button data-f="fast">&lt;800</button><button data-f="vault">vault</button></div>
+    </div>
+    <div class="table">
+      <div class="trow th">
+        <span class="g1">NODE</span><span class="g2">TYPE</span>
+        <span class="g3">GOOGLE</span><span class="g3">YOUTUBE</span><span class="g3">CHATGPT</span><span class="g3">GITHUB</span>
+        <span class="g4">BEST</span><span class="g5">STREAK</span>
+      </div>
+      <div id="trows"></div>
+    </div>
+  </section>
+</div>
+
+<div class="detail" id="detail"></div>
+<script src="js/data.js"></script>
+<script src="js/b.js"></script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>A · 曜石 — subhub</title>
+<link rel="stylesheet" href="css/a.css">
+</head>
+<body>
+<div class="glow"></div>
+<div class="shell">
+  <nav class="top">
+    <div class="brand">subhub<span>.ops</span></div>
+    <div class="links">
+      <a class="on" href="#" data-v="main">总览</a>
+      <a href="#" data-v="nodes">节点矩阵</a>
+    </div>
+    <div class="right mono" id="gen"></div>
+  </nav>
+
+  <section class="view on" data-v="main">
+    <div class="hero">
+      <div class="kicker">FLEET OVERVIEW</div>
+      <h1>本轮 <em id="h-alive">—</em> 个节点全目标连通</h1>
+      <p class="sub">采集 <b id="h-raw">—</b> · 去重 <b id="h-uniq">—</b> · 预筛 <b id="h-pre">—</b> · 实测 <b id="h-test">—</b></p>
+    </div>
+    <div class="stats">
+      <div class="st"><i>在册节点</i><b id="s-nodes">—</b><u>全量入库</u></div>
+      <div class="st"><i>存活</i><b id="s-alive">—</b><u>延迟升序</u></div>
+      <div class="st"><i>收藏</i><b id="s-vault">—</b><u>自动 + 锁定</u></div>
+      <div class="st"><i>最快</i><b id="s-fast">—</b><u id="s-fastcc">—</u></div>
+    </div>
+    <div class="grid">
+      <div class="pane wide">
+        <div class="p-head"><h3>可用趋势</h3><span>近 56 轮</span></div>
+        <svg id="trend" viewBox="0 0 720 190" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="pane">
+        <div class="p-head"><h3>目标连通率</h3><span>最近一轮</span></div>
+        <div class="tgts" id="tgts"></div>
+      </div>
+      <div class="pane">
+        <div class="p-head"><h3>事件流</h3><span>实时</span></div>
+        <div class="feed" id="feed"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" data-v="nodes">
+    <div class="node-head">
+      <h2>节点矩阵</h2>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="table">
+      <div class="thead">
+        <span class="c1">节点</span><span class="c2">协议</span>
+        <span class="c3 t-c">Google</span><span class="c3 t-c">YouTube</span><span class="c3 t-c">ChatGPT</span><span class="c3 t-c">GitHub</span>
+        <span class="c4">最佳</span><span class="c5">收藏</span>
+      </div>
+      <div id="rows"></div>
+    </div>
+  </section>
+
+  <div class="glass-pop" id="pop"></div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/a.js"></script>
+</body>
+</html>
