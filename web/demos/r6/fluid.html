@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>流体 · subhub</title>
+<link rel="stylesheet" href="css/fluid.css">
+</head>
+<body>
+<div class="mesh"><i></i><i></i><i></i><i></i></div>
+<div class="wrap">
+  <header class="hd">
+    <div class="brand">subhub<span>fluid</span></div>
+    <div class="mono" id="gen"></div>
+  </header>
+
+  <div class="titleline">
+    <h1 id="split">本轮全部可用</h1>
+    <div class="subline"><b id="f-alive">0</b> 条通道 · 全部目标实测连通 · <b id="f-vault">0</b> 条已入收藏</div>
+  </div>
+
+  <div class="glassgrid">
+    <div class="gcard main">
+      <div class="g-lab">节点矩阵 · 按最佳延迟</div>
+      <div class="gtable" id="gtable"></div>
+    </div>
+    <div class="sidecol">
+      <div class="gcard">
+        <div class="g-lab">四路连通率</div>
+        <div class="grates" id="grates"></div>
+      </div>
+      <div class="gcard">
+        <div class="g-lab">实时动态</div>
+        <div class="gfeed" id="gfeed"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="gpop" id="gpop"></div>
+<script src="/assets/vendor/gsap.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/fluid.js"></script>
+</body>
+</html>

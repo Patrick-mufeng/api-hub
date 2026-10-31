@@ -1,0 +1,98 @@
+/* 流体：持续流动的 mesh 渐变 + 深色玻璃 */
+* { margin: 0; box-sizing: border-box; }
+:root {
+  --ink: #F2F3FA;
+  --ink2: #9FA3C0;
+  --line: rgba(255, 255, 255, .12);
+  --glass: rgba(22, 22, 40, .42);
+}
+body {
+  background: #0D0D1C;
+  color: var(--ink);
+  font: 13.5px/1.6 "Inter", "Microsoft YaHei", sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+.mono { font-family: "JetBrains Mono", monospace; }
+
+/* 四团漂移色块 = 流动渐变 */
+.mesh { position: fixed; inset: -12%; z-index: 0; pointer-events: none; filter: blur(90px) saturate(1.25); }
+.mesh i { position: absolute; border-radius: 50%; will-change: transform; }
+.mesh i:nth-child(1) { width: 46vw; height: 46vw; left: -8%; top: -12%; background: #4A3AE8; }
+.mesh i:nth-child(2) { width: 38vw; height: 38vw; right: -6%; top: 4%; background: #0FA47A; }
+.mesh i:nth-child(3) { width: 42vw; height: 42vw; left: 18%; bottom: -18%; background: #C13A93; }
+.mesh i:nth-child(4) { width: 30vw; height: 30vw; right: 12%; bottom: -8%; background: #2D6BE0; }
+
+.wrap { position: relative; z-index: 1; max-width: 1580px; margin: 0 auto; padding: 22px 32px 70px; }
+.hd { display: flex; align-items: center; padding-bottom: 44px; }
+.brand { font-weight: 700; font-size: 16px; }
+.brand span { opacity: .55; font-weight: 500; margin-left: 6px; }
+.hd .mono { margin-left: auto; font-size: 11px; color: var(--ink2); }
+
+.titleline { padding: 0 4px 40px; }
+.titleline h1 { font: 750 clamp(44px, 4.6vw, 72px)/1.12 "Space Grotesk", "Inter", sans-serif; letter-spacing: -.03em; }
+.titleline h1 .ch { display: inline-block; }
+.subline { color: var(--ink2); margin-top: 14px; font-size: 14px; }
+.subline b { color: var(--ink); font-family: "JetBrains Mono", monospace; font-weight: 600; }
+
+/* 玻璃卡 */
+.glassgrid { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; }
+.sidecol { display: flex; flex-direction: column; gap: 18px; }
+.gcard {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  backdrop-filter: blur(22px);
+  padding: 18px 22px;
+  box-shadow: 0 24px 60px rgba(6, 6, 20, .35);
+}
+.g-lab { font-size: 12.5px; color: var(--ink2); font-weight: 550; margin-bottom: 12px; }
+
+.gtable { max-height: 560px; overflow: auto; }
+.grow {
+  display: grid; grid-template-columns: 260px 84px repeat(4, 94px) 84px;
+  gap: 8px; align-items: center; height: 46px; padding: 0 10px;
+  border-bottom: 1px solid rgba(255,255,255,.05);
+  cursor: pointer; border-radius: 12px; transition: background .12s;
+}
+.grow:hover { background: rgba(255,255,255,.06); }
+.grow .nm { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.grow .cc { font: 700 10px "JetBrains Mono", monospace; color: var(--ink2); width: 26px; }
+.grow .nm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.grow .tp { font: 600 9.5px "JetBrains Mono", monospace; color: var(--ink2); border: 1px solid var(--line); border-radius: 7px; padding: 2px 6px; text-align: center; }
+.grow .ms { text-align: center; font: 600 13px "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+.ms.g { color: #7CF5D2; } .ms.a { color: #F2DE8C; } .ms.r { color: #F79AB4; }
+.grow .best { text-align: right; font: 700 14.5px "Space Grotesk", sans-serif; font-variant-numeric: tabular-nums; }
+.ghead {
+  display: grid; grid-template-columns: 260px 84px repeat(4, 94px) 84px; gap: 8px;
+  padding: 0 10px 9px; font: 600 9.5px "JetBrains Mono", monospace; letter-spacing: .12em; color: var(--ink2);
+  border-bottom: 1px solid var(--line);
+}
+.ghead .c { text-align: center; } .ghead .r { text-align: right; }
+
+.grates { display: flex; flex-direction: column; gap: 15px; }
+.gr { display: grid; grid-template-columns: 74px 1fr 48px; gap: 10px; align-items: center; font-size: 12.5px; }
+.gr .tube { height: 7px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
+.gr .tube i { display: block; height: 100%; border-radius: 4px; width: 0; }
+.gr .pc { font: 600 12px "JetBrains Mono", monospace; text-align: right; }
+
+.gfeed { display: flex; flex-direction: column; gap: 9px; max-height: 220px; overflow: hidden; }
+.gf { font-size: 11.5px; color: var(--ink2); display: flex; gap: 8px; overflow: hidden; }
+.gf b { font: 500 10px "JetBrains Mono", monospace; flex: none; padding-top: 1px; }
+.gf > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 详情 */
+.gpop {
+  position: fixed; right: 32px; bottom: 32px; z-index: 30;
+  width: 360px; display: none;
+  background: rgba(16, 16, 34, .88); backdrop-filter: blur(22px);
+  border: 1px solid var(--line); border-radius: 20px;
+  padding: 18px 20px;
+  box-shadow: 0 24px 70px rgba(0,0,0,.5);
+}
+.gpop.on { display: block; animation: rise .25s ease; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.gpop h4 { font-size: 14px; margin-bottom: 10px; }
+.gpop .kv { display: grid; grid-template-columns: 86px 1fr; gap: 5px 10px; font-size: 12px; color: var(--ink2); }
+.gpop .kv b { color: var(--ink); font-family: "JetBrains Mono", monospace; }
+.gpop .x { position: absolute; top: 12px; right: 16px; color: var(--ink2); cursor: pointer; }

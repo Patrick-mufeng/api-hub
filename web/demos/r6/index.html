@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Round 6 · 动效五方向 — subhub</title>
+<style>
+* { margin: 0; box-sizing: border-box; }
+body {
+  background: #0A0A10; color: #ECECF2;
+  font: 14px/1.6 "Inter", "Microsoft YaHei", sans-serif;
+  min-height: 100vh; padding: 46px 44px 70px;
+}
+.wrap { max-width: 1560px; margin: 0 auto; }
+header { display: flex; align-items: baseline; gap: 18px; margin-bottom: 8px; }
+h1 { font-family: "Space Grotesk", sans-serif; font-size: 30px; letter-spacing: -.01em; }
+header .sub { color: #8A8A96; font-size: 13px; }
+.note { color: #8A8A96; font-size: 13px; margin-bottom: 30px; max-width: 940px; }
+.note b { color: #ECECF2; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 22px; }
+a.card {
+  display: block; text-decoration: none; color: inherit;
+  background: #14141A; border: 1px solid #26262E; border-radius: 12px;
+  overflow: hidden; transition: transform .18s, border-color .18s;
+}
+a.card:hover { transform: translateY(-3px); border-color: #4A4A56; }
+a.card img { width: 100%; display: block; aspect-ratio: 16/9.4; object-fit: cover; object-position: top; background: #000; }
+.card .txt { padding: 15px 18px 17px; }
+.card .tag {
+  font: 700 10px "JetBrains Mono", monospace; letter-spacing: .2em;
+  color: #0A0A10; background: #ECECF2; border-radius: 3px; padding: 2px 8px; margin-right: 10px;
+}
+.card b { font-size: 16px; }
+.card p { color: #9A9AA6; font-size: 12.5px; margin-top: 5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Round 6 · 动效五方向</h1><span class="sub">GSAP 编排 · 真实数据 · 打开后先看完开场动画再滚</span></header>
+  <p class="note">前几轮输在「死页面」。本轮每个方向都以<b>动效</b>为第一公民：开场时间线、数字滚动、图表注墨/描画、持续环境动画、hover 微交互。截图只是定格，点进去看活的。</p>
+  <div class="grid">
+    <a class="card" href="ink.html"><img src="shot-ink.png" alt="墨阵"><div class="txt">
+      <span class="tag">壹</span><b>墨阵</b>
+      <p>宣纸水墨：毛笔横扫描画入场、数字卷墨滴落、节点是大小浓淡的墨点、四路环形注墨、朱砂印呼吸。</p></div></a>
+    <a class="card" href="neon.html"><img src="shot-neon.png" alt="霓虹"><div class="txt">
+      <span class="tag">贰</span><b>霓虹夜城</b>
+      <p>灯管 flicker 点亮 + 流光扫过广告牌 + 扫描线氛围 + 霓虹字呼吸。数据是夜之城的一块块招牌。</p></div></a>
+    <a class="card" href="gravity.html"><img src="shot-gravity.png" alt="引力场"><div class="txt">
+      <span class="tag">叁</span><b>引力场</b>
+      <p>canvas 粒子宇宙：节点星体绕四颗目标恒星椭圆轨道运行，延迟越大轨道越远，鼠标视差，收藏带光晕。</p></div></a>
+    <a class="card" href="wrapped.html"><img src="shot-wrapped.png" alt="Wrapped"><div class="txt">
+      <span class="tag">肆</span><b>Wrapped</b>
+      <p>年度报告式滚动叙事：五屏高饱和色块逐屏揭幕，数字狂奔、进度条灌满——最好玩的一版。</p></div></a>
+    <a class="card" href="fluid.html"><img src="shot-fluid.png" alt="流体"><div class="txt">
+      <span class="tag">伍</span><b>流体</b>
+      <p>四团色块在页面背后无限漂移融合成流动渐变，标题逐字翻入，玻璃卡瀑布进场。</p></div></a>
+  </div>
+</div>
+</body>
+</html>

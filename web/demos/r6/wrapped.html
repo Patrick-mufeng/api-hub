@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WRAPPED · subhub</title>
+<link rel="stylesheet" href="css/wrapped.css">
+</head>
+<body>
+<div class="wrap">
+  <section class="slide s1">
+    <div class="chip">SUBHUB × 2026 · 你的节点年度（每小时）报告</div>
+    <h1 class="mega">这一小时<br>你测量了<br><em class="hl" id="w-raw">0</em> 个节点</h1>
+  </section>
+
+  <section class="slide s2">
+    <h2 class="med">其中真正能用的，只有——</h2>
+    <div class="hugewrap"><em class="hl giant" id="w-usable">0</em></div>
+    <p class="pct mono">占去重总数 <b id="w-pct">0</b>% · 千里挑一</p>
+  </section>
+
+  <section class="slide s3">
+    <h2 class="med">你的最快节点来自 <span class="cc2" id="w-cc">—</span></h2>
+    <div class="medal">
+      <div class="rank mono">TOP 1</div>
+      <div class="mname" id="w-name">—</div>
+      <div class="mms"><em id="w-ms">0</em> ms</div>
+    </div>
+    <div class="top5" id="top5"></div>
+  </section>
+
+  <section class="slide s4">
+    <h2 class="med">四条战线</h2>
+    <div class="wfronts" id="wfronts"></div>
+  </section>
+
+  <section class="slide s5">
+    <h2 class="med">别丢了你的稳定股</h2>
+    <p class="hint">收藏组合 · <b id="w-vault">0</b> 个节点长期在线</p>
+    <div class="vaultlist" id="vaultlist"></div>
+    <div class="outro">subhub wrapped · 下一小时再见</div>
+  </section>
+</div>
+<script src="/assets/vendor/gsap.min.js"></script>
+<script src="/assets/vendor/ScrollTrigger.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/wrapped.js"></script>
+</body>
+</html>
