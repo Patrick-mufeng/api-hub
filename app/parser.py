@@ -345,10 +345,10 @@ def validate_proxy(p: dict) -> tuple[bool, str]:
             return False, f"bad {key}"
 
     # REALITY：short-id 必须是 0~16 位十六进制，public-key 必须是 43 位 base64url
-    # 任何一项不合法都会让 mihomo 整份配置解析失败（一行坏节点毒死全批），必须提前拦掉
+    # 只要 reality-opts 存在就查（哪怕全空）——空 pbk/sid 的 reality URI 会让
+    # mihomo 整份配置解析失败（实测 "invalid REALITY short ID" 毒死整批）
     ro = p.get("reality-opts")
-    if isinstance(ro, dict) and (ro.get("public-key") or ro.get("short-id")
-                                 or str(p.get("security", "")).lower() == "reality"):
+    if isinstance(ro, dict) and (ro or str(p.get("security", "")).lower() == "reality"):
         pk = str(ro.get("public-key") or "").strip()
         sid = str(ro.get("short-id") or "").strip()
         if not pk:

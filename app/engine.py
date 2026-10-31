@@ -226,7 +226,9 @@ def _run_round_body(ctx: Ctx, cfg: dict, round_id: int):
         futs = {}
         for n in all_nodes:
             p = json.loads(n["proxy_json"])
-            futs[ex.submit(prescreen_alive, p, prescreen_timeout)] = (n, p)
+            # 重新校验：存量节点可能早于校验规则入库，毒节点在这里就地拦下
+            ok, _why = parser.validate_proxy(p)
+            futs[ex.submit(prescreen_alive if ok else lambda *_: False, p, prescreen_timeout)] = (n, p)
         for fut in as_completed(futs):
             if ctx.cancelled:
                 break
@@ -297,9 +299,11 @@ def _run_round_body(ctx: Ctx, cfg: dict, round_id: int):
                               (nid, int(tid), round_id, now, 1 if v.get("ok") else 0,
                                v.get("ms"), v.get("err", "")[:100]))
             else:
-                # 预筛未通过 / 本轮未测
+                # 预筛未通过 / 本轮未测（保留 mihomo 隔离标记，不被覆盖）
                 c.execute("""UPDATE nodes SET alive=0,best_latency=NULL,per_target='',last_checked=?,
-                             pass_streak=0,fail_streak=fail_streak+1,last_error='prescreen fail' WHERE id=?""",
+                             pass_streak=0,fail_streak=fail_streak+1,
+                             last_error=CASE WHEN last_error='mihomo config reject'
+                                        THEN last_error ELSE 'prescreen fail' END WHERE id=?""",
                           (now, nid))
         usable = c.execute("SELECT COUNT(*) FROM nodes WHERE alive=1").fetchone()[0]
         tested_n = sum(1 for v in results.values() if v)
@@ -360,14 +364,21 @@ def _matrix_batch(batch: list[dict], targets: list[dict], conc: int, ctx: Ctx) -
             out[nid] = res
 
     if not _start_instance(proxies, work, conc, ctx):
-        # 配置被拒：二分排查。太小的批次整体隔离。
+        # 配置被拒：二分排查。极小批次逐个测试，只隔离真毒节点，不误伤邻居。
         if len(batch) <= 4:
-            ctx.log(f"二分到 {len(batch)} 个节点仍失败，隔离：{[n['fp'][:8] for n in batch]}")
-            with db.conn() as c:
-                for n in batch:
-                    c.execute("UPDATE nodes SET last_error='mihomo config reject' WHERE id=?", (n["id"],))
-                c.commit()
-            return {}
+            quarantined = []
+            for j, n in enumerate(batch):
+                solo = _matrix_batch([n], targets, conc, ctx)
+                if not solo:
+                    quarantined.append(n["fp"][:8])
+                    with db.conn() as c:
+                        c.execute("UPDATE nodes SET last_error='mihomo config reject' WHERE id=?", (n["id"],))
+                        c.commit()
+                else:
+                    out.update(solo)
+            if quarantined:
+                ctx.log(f"逐个测试定位毒节点，隔离：{quarantined}")
+            return out
         mid = len(batch) // 2
         ctx.log(f"配置被拒，二分排查：{len(batch)} → {mid} + {len(batch) - mid}")
         left = _matrix_batch(batch[:mid], targets, conc, ctx)
@@ -387,6 +398,8 @@ def _start_instance(proxies: list[dict], work, conc: int, ctx: Ctx) -> bool:
                 if not mh.ready:
                     tail = _mihomo_log_tail(mh)
                     ctx.log(f"mihomo 第 {attempt} 次未就绪（端口 {mh.base_port}）{tail}")
+                    if "Parse config error" in tail:
+                        return False  # 配置被拒是确定性的，换端口重试没有意义，直接二分
                     time.sleep(1.5 * attempt)
                     continue
                 done = 0

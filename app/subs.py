@@ -14,7 +14,7 @@ import secrets
 
 import yaml
 
-from . import db, parser
+from . import db, mihomo, parser
 
 FORMATS = ("clash", "v2ray")
 
@@ -91,7 +91,7 @@ def to_clash(nodes: list[dict]) -> str:
              "url": "http://www.gstatic.com/generate_204", "interval": 300,
              "tolerance": 50},
         ]
-    return yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False)
+    return mihomo.dump_config(cfg)
 
 
 def to_v2ray(nodes: list[dict]) -> str:

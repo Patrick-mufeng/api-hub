@@ -19,6 +19,27 @@ import yaml
 BIN_HINTS = ("mihomo", "mihomo.exe", "clash-meta", "clash-meta.exe", "clash", "clash.exe")
 
 
+class SafeDumper(yaml.SafeDumper):
+    """数字开头的字符串强制加引号。
+
+    PyYAML 觉得 '08' 不是合法整数就不加引号地吐出 `short-id: 08`，
+    而 go-yaml 会把它当整数解析，mihomo 再转回字符串 "8" ——
+    奇数位十六进制直接 "invalid REALITY short ID" 毒死整份配置。
+    """
+
+
+def _repr_str(dumper, data):
+    style = "'" if data[:1].isdigit() else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", data, style=style)
+
+
+SafeDumper.add_representer(str, _repr_str)
+
+
+def dump_config(cfg: dict) -> str:
+    return yaml.dump(cfg, Dumper=SafeDumper, allow_unicode=True, sort_keys=False)
+
+
 def find_mihomo(hint: str = "") -> str:
     if hint and Path(hint).exists():
         return hint
@@ -59,7 +80,7 @@ class Mihomo:
 
     def __enter__(self):
         f = self.work / "config.yaml"
-        f.write_text(yaml.safe_dump(self.cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        f.write_text(dump_config(self.cfg), encoding="utf-8")
         self._log = open(self.work / "mihomo.log", "w", encoding="utf-8", errors="replace")
         if not self.binary:
             raise RuntimeError("未找到 mihomo 可执行文件（bin/mihomo.exe）")
