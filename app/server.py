@@ -16,6 +16,16 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="subhub v3", docs_url=None, redoc_url=None)
 
 
+@app.middleware("http")
+async def no_cache_static(request: Request, call_next):
+    """开发期静态资源总是重新验证，避免改了 js/css 浏览器还吃旧缓存"""
+    resp = await call_next(request)
+    p = request.url.path
+    if p.startswith(("/js/", "/css/")) or p == "/" or p.endswith(".html"):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 @app.on_event("startup")
 def _startup():
     db.init()

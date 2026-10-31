@@ -1,0 +1,52 @@
+/* ============ subhub v3 · 浅色工具风设计令牌 ============ */
+:root {
+  /* 画布与表面 */
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #fafbfc;
+  --surface-3: #f0f2f4;
+  --border: #e3e6ea;
+  --border-strong: #cdd3d9;
+
+  /* 墨色 */
+  --ink: #191d21;
+  --ink-2: #55606b;
+  --ink-3: #949ea8;
+
+  /* 主色：克制的钴蓝 */
+  --accent: #2b5fd9;
+  --accent-hover: #234fb8;
+  --accent-soft: #edf2fd;
+  --accent-border: #c4d4f5;
+
+  /* 延迟色阶（<400 绿 / 400-800 黄 / 800-1500 橙 / 超时红 / 未测灰） */
+  --l-fast: #0e7f49;   --l-fast-bg: #e5f4ec;
+  --l-mid: #9a6d0b;    --l-mid-bg: #fbf1d8;
+  --l-slow: #c25510;   --l-slow-bg: #fceadd;
+  --l-fail: #c93a3a;   --l-fail-bg: #fbe7e7;
+  --l-na: #98a1ab;     --l-na-bg: #eef0f2;
+
+  /* 状态 */
+  --ok: #0e7f49;
+  --warn: #b07d10;
+  --danger: #c93a3a;
+  --info: #2b5fd9;
+
+  /* 几何 */
+  --r-sm: 5px;
+  --r-md: 8px;
+  --r-lg: 10px;
+
+  /* 阴影：极轻 */
+  --shadow-1: 0 1px 2px rgba(20, 28, 38, .05);
+  --shadow-2: 0 4px 16px rgba(20, 28, 38, .08);
+  --shadow-3: 0 12px 40px rgba(20, 28, 38, .14);
+
+  /* 字体 */
+  --font: "Inter", -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+
+  /* 布局 */
+  --sidebar-w: 212px;
+  --topbar-h: 54px;
+}

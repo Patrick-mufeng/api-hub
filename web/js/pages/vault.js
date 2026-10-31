@@ -1,139 +1,112 @@
-/* ==========================================================================
-   page: 收藏库 — 卡片流，把好节点当资产经营
-   ========================================================================== */
+// ============ 收藏库：稳定资产卡片流 ============
+import { FAV_LABEL, api, el, flag, fmtAgo, fmtTime, latBadge } from '../core.js';
+import { toast } from '../ui.js';
+import { enter } from '../motion.js';
+import { onTick } from '../shell.js';
 
-import { el, esc, icon, api, flag, fmtDelay, fmtSpeed, ago, toast,
-  parseJson, gradeOf } from '../core.js';
-import * as M from '../motion.js';
-import { pageHead, btn, gradeBadge, unlockBadges, empty, copyBtn, confirmDialog,
-  iconBtn, latencyCell } from '../ui.js';
-import nodeDetail from './node-detail.js';
-import { toLink } from '../link.js';
-import { copy } from '../core.js';
+export const title = '收藏库';
 
-export default {
-  async render() {
-    const d = await api('/nodes?only=fav&sort=score&limit=300');
-    const root = el('div', { class: 'page' });
+export async function render(host, ctx) {
+  const wrap = el('div', { class: 'page-inner' });
+  host.append(wrap);
+  await refresh(wrap);
+  enter(wrap);
 
-    const alive = d.items.filter(n => n.dead_streak === 0).length;
-    const dead = d.items.length - alive;
+  const off = onTick(() => refresh(wrap));
+  ctx.cleanup.push(off);
+}
 
-    root.appendChild(pageHead({
-      eyebrow: 'VAULT / LOCKED',
-      title: '收藏库',
-      sub: `${d.total} 个锁定`,
-      desc: '收藏的节点不参与自动清理。失效后仍会保留并标记僵死，你能随时知道它什么时候掉线。',
-      actions: [
-        btn('导出收藏', { kind: 'ghost', iconName: 'download', small: true, onClick: () => window.open('/api/export?fmt=clash', '_blank') }),
-      ],
-    }));
+async function refresh(wrap) {
+  const [nodesData, cfg, targetsData] = await Promise.all([
+    api('/api/nodes?fav=1&sort=best&dir=asc'),
+    api('/api/settings').catch(() => ({})),
+    api('/api/targets').catch(() => ({ targets: [] })),
+  ]);
+  const nodes = (nodesData.nodes || []).filter(n => n.fav_status !== 'banned');
+  const targets = (targetsData.targets || []).filter(t => t.enabled);
+  const inN = cfg.fav_in_rounds || 3;
+  const outN = Math.max(1, cfg.fav_out_rounds || 3);
+  const risky = nodes.filter(n => n.fail_streak > 0);
 
-    // 概览条
-    const stats = el('div', { class: 'grid g4', 'data-reveal': '' });
-    [
-      { l: '在线', v: alive, c: 'acid', i: 'zap' },
-      { l: '僵死', v: dead, c: 'mg', i: 'block' },
-      { l: '平均分', v: d.items.length ? Math.round(d.items.reduce((a, b) => a + (b.score || 0), 0) / d.items.length) : 0, c: '', i: 'shield' },
-      { l: '最佳延迟', v: (() => {
-        const ds = d.items.filter(n => n.delay > 0).map(n => n.delay);
-        return ds.length ? Math.min(...ds) + 'ms' : '—';
-      })(), c: 'cy', i: 'gauge' },
-    ].forEach(s => {
-      const c = el('div', { class: 'card kpi' });
-      c.innerHTML = `
-        <div class="kpi-top"><span class="kpi-label">${s.l}</span><span class="kpi-ico">${icon(s.i)}</span></div>
-        <div class="kpi-val ${s.c}" style="font-size:28px">${s.v}</div>`;
-      stats.appendChild(c);
-    });
-    root.appendChild(stats);
+  wrap.innerHTML = '';
+  wrap.append(
+    el('div', { class: 'grid grid-kpi anim-in' },
+      kpi('收藏节点', nodes.length, `${nodes.filter(n => n.fav_status === 'locked').length} 个手动锁定`),
+      kpi('风险节点', risky.length, `连败中，连续 ${outN} 轮将移出`)),
+    risky.length ? el('div', { class: 'anim-in', style: { marginTop: '14px' } }, riskyCard(risky, outN)) : el('span'),
+    el('div', { class: 'anim-in', style: { marginTop: '14px' } },
+      el('div', { class: 'card' },
+        el('div', { class: 'card-head' }, el('h3', {}, '全部收藏'),
+          el('span', { class: 'sub' }, `连续 ${inN} 轮全目标连通自动进入；手动锁定永久保留`)),
+        el('div', { class: 'card-body' },
+          nodes.length
+            ? el('div', { class: 'vault-grid' }, nodes.map(n => vaultCard(n, targets, outN)))
+            : el('div', { class: 'empty' },
+              el('div', { class: 'e-icon' }, '◇'),
+              el('div', { class: 'e-title' }, '收藏库还是空的'),
+              el('div', {}, '节点连续多轮全部目标连通后会自动进入收藏'))))));
+}
 
-    if (!d.items.length) {
-      root.appendChild(empty({
-        iconName: 'star', title: '收藏库还是空的',
-        desc: '在节点池点星标，或设置里开启「连续存活 N 轮自动收藏」，好节点会自动沉淀到这里。',
-        action: { label: '去节点池', onClick: () => location.hash = '#/nodes' },
-      }));
-      return root;
-    }
+function kpi(lab, val, sub) {
+  return el('div', { class: 'card kpi' },
+    el('div', { class: 'k-lab' }, lab),
+    el('div', { class: 'k-val num' }, String(val)),
+    el('div', { class: 'k-sub' }, sub));
+}
 
-    // 卡片流
-    const grid = el('div', { class: 'vault-grid', 'data-reveal': '' });
-    d.items.forEach(n => {
-      const card = el('div', { class: `vault-card ${n.dead_streak > 0 ? 'dead' : ''}` });
-      const unlock = parseJson(n.unlock_json, {});
-      const unlockCount = Object.values(unlock).filter(Boolean).length;
+function riskyCard(risky, outN) {
+  return el('div', { class: 'card' },
+    el('div', { class: 'card-head' },
+      el('span', { class: 'badge b-red' }, '风险提示'),
+      el('h3', {}, '连败中的收藏'),
+      el('span', { class: 'sub' }, '再连续失败将被移出')),
+    el('div', { class: 'card-body' },
+      risky.map(n => el('div', { class: 'alert-strip warn' },
+        el('span', { class: 'strong' }, `${flag(n.cc)} ${n.name}`),
+        el('span', {}, `已连续失败 ${n.fail_streak}/${outN} 轮`),
+        el('span', { class: 'a-time' }, `距上次可用 ${fmtAgo(n.last_alive_at)}`)))));
+}
 
-      card.innerHTML = `
-        <div class="vc-hd">
-          ${gradeBadge(n.score, 'lg').outerHTML}
-          <div class="vc-main">
-            <div class="vc-nm">${flag(n.cc)} ${esc(n.name)}</div>
-            <div class="vc-sub">
-              <span>${esc(n.type)}</span><span>·</span>
-              <span>${esc(n.server)}</span>
-            </div>
-          </div>
-          ${n.dead_streak > 0 ? '<span class="pill crit">僵死</span>' : '<span class="pill ok">在线</span>'}
-        </div>
-        <div class="vc-stats">
-          <div class="vc-stat"><span class="k">延迟</span><span class="v">${fmtDelay(n.delay)}</span></div>
-          <div class="vc-stat"><span class="k">速度</span><span class="v">${n.speed > 0 ? fmtSpeed(n.speed) : '—'}</span></div>
-          <div class="vc-stat"><span class="k">存活</span><span class="v">${n.alive_streak}<span style="font-size:9px;color:var(--tx-4)"> 轮</span></span></div>
-        </div>
-        <div>
-          <div class="hstack" style="justify-content:space-between;margin-bottom:6px">
-            <span class="faint mono" style="font-size:8.5px;letter-spacing:.1em">UNLOCK ${unlockCount}/${5}</span>
-            ${unlockBadges(n.unlock_json).outerHTML}
-          </div>
-          <div class="mini-bar"><i style="width:${Math.round((n.score || 0))}%"></i></div>
-        </div>
-        <div class="vc-foot">
-          <span class="vc-note">${n.note ? esc(n.note) : (n.last_alive ? '最后在线 ' + ago(n.last_alive) : '从未在线')}</span>
-          <div class="hstack" style="gap:2px">
-            ${iconBtn('copy', { title: '复制链接', onClick: (e) => {
-              try { copy(toLink(JSON.parse(n.proxy), n.name), '链接已复制'); }
-              catch { toast('复制失败', 'err'); }
-            } }).outerHTML}
-            ${iconBtn('star', { title: '取消收藏', cls: 'on', onClick: async () => {
-              await api('/nodes/' + encodeURIComponent(n.fp), { method: 'PATCH', body: { favorite: false } });
-              toast('已取消收藏'); card.remove();
-            } }).outerHTML}
-          </div>
-        </div>`;
+function vaultCard(n, targets, outN) {
+  const pt = n.per_target || {};
+  const risk = n.fail_streak > 0;
+  return el('div', { class: `card vault-card ${risk ? 'risk' : ''}` },
+    el('div', { class: 'v-head' },
+      el('span', { class: 'flag' }, flag(n.cc)),
+      el('span', { class: 'v-name trunc', title: n.name }, n.name),
+      el('span', { class: 'spacer' }),
+      el('span', { class: `badge ${n.fav_status === 'locked' ? 'b-blue' : 'b-green'}` }, FAV_LABEL[n.fav_status] || '')),
+    el('div', { class: 'v-lat' },
+      targets.map(t => {
+        const v = pt[t.id];
+        return el('span', { style: { display: 'inline-flex', gap: '4px', alignItems: 'center' } },
+          el('span', { class: 'xsmall faint' }, t.name),
+          v ? (v.ok ? latBadge(v.ms) : el('span', { class: 'lat fail', title: v.err }, '✕'))
+            : el('span', { class: 'lat na' }, '·'));
+      })),
+    el('div', { class: 'v-foot' },
+      el('span', { class: 'type-chip' }, n.type),
+      el('span', {}, `连胜 ${n.pass_streak} 轮`),
+      el('span', { class: 'spacer' }),
+      el('span', {}, fmtTime(n.fav_since || n.last_alive_at))),
+    risk ? el('div', { class: 'v-risk' }, `⚠ 已连败 ${n.fail_streak} 轮，再 ${Math.max(0, outN - n.fail_streak)} 轮将移出`) : null,
+    el('div', { style: { display: 'flex', gap: '6px' } },
+      el('button', {
+        class: 'btn sm',
+        onclick: async () => {
+          const r = await api('/api/nodes/retest', { method: 'POST', body: { ids: [n.id] } });
+          toast(r.ok ? '已触发重测' : (r.msg || '失败'), r.ok ? 'ok' : 'warn');
+        },
+      }, '重测'),
+      n.fav_status === 'locked'
+        ? el('button', { class: 'btn sm', onclick: () => fav(n.id, 'unlock') }, '解锁')
+        : el('button', { class: 'btn sm', onclick: () => fav(n.id, 'lock') }, '锁定'),
+      el('button', { class: 'btn sm danger', onclick: () => fav(n.id, 'ban') }, '踢出')));
+}
 
-      // 重新绑定（因为用了 innerHTML）
-      const [copyB, unstarB] = card.querySelectorAll('.vc-foot .act-btn');
-      copyB.onclick = (e) => {
-        e.stopPropagation();
-        try { copy(toLink(JSON.parse(n.proxy), n.name), '链接已复制'); }
-        catch { toast('复制失败', 'err'); }
-      };
-      unstarB.onclick = async (e) => {
-        e.stopPropagation();
-        await api('/nodes/' + encodeURIComponent(n.fp), { method: 'PATCH', body: { favorite: false } });
-        toast('已取消收藏');
-        // 动画 + 兜底：onComplete 在后台/节流环境不可靠
-        let removed = false;
-        const rm = () => { if (!removed) { removed = true; card.remove(); } };
-        if (window.gsap && !M.REDUCED && !M.pageHidden() && !document.hidden) {
-          gsap.to(card, { scale: .9, autoAlpha: 0, duration: .3, ease: 'power2.in', onComplete: rm });
-          setTimeout(rm, 450);
-        } else rm();
-      };
-
-      card.onclick = async () => {
-        try { await nodeDetail.open(n.fp); }
-        catch (e) { console.error(e); toast('打开详情失败：' + e.message, 'err'); }
-      };
-      grid.appendChild(card);
-    });
-    root.appendChild(grid);
-
-    requestAnimationFrame(() => {
-      M.staggerIn([...grid.children], { y: 18, stagger: .045, duration: .55 });
-    });
-
-    return root;
-  }
-};
+async function fav(id, action) {
+  try {
+    const r = await api(`/api/nodes/${id}/fav`, { method: 'POST', body: { action } });
+    toast(r.msg, 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}

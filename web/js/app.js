@@ -1,8 +1,14 @@
-import { boot } from './shell.js';
-boot().catch(e => {
-  console.error(e);
-  document.getElementById('view').innerHTML =
-    `<div class="card card-pad" style="margin:40px auto;max-width:520px">
-      <div class="banner crit"><div><b>启动失败</b><br>${String(e.message || e)}</div></div>
-    </div>`;
-});
+// ============ 入口：注册页面 + 启动外壳 ============
+import { register, start } from './shell.js';
+import * as home from './pages/home.js';
+import * as nodes from './pages/nodes.js';
+import * as vault from './pages/vault.js';
+import * as logs from './pages/logs.js';
+import * as settings from './pages/settings.js';
+
+register('home', home);
+register('nodes', nodes);
+register('vault', vault);
+register('logs', logs);
+register('settings', settings);
+start();
