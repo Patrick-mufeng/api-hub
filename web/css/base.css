@@ -1,4 +1,4 @@
-/* ============ 基础与排版 ============ */
+/* ============ 基础 ============ */
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
 html { height: 100%; }
@@ -6,9 +6,14 @@ body {
   height: 100%;
   font-family: var(--font);
   font-size: 13.5px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--ink);
-  background: var(--bg);
+  /* 极淡坐标纸底纹：仪器感来自这里 */
+  background:
+    linear-gradient(rgba(16,16,20,.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(16,16,20,.018) 1px, transparent 1px),
+    var(--bg);
+  background-size: 30px 30px, 30px 30px, auto;
   -webkit-font-smoothing: antialiased;
 }
 #app { height: 100%; }
@@ -17,21 +22,17 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 h1, h2, h3 { font-weight: 600; letter-spacing: -.01em; }
-
 code, .mono { font-family: var(--mono); font-size: .93em; }
-
 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.display { font-family: var(--display); }
 
-::selection { background: #cfdcf8; }
-
+::selection { background: #CFDBFA; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #d3d9de; border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
-::-webkit-scrollbar-thumb:hover { background: #bfc7cd; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb { background: #C9CDD6; border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: #AEB4C0; border: 2px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-track { background: transparent; }
-
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* 通用文本工具 */
 .muted { color: var(--ink-2); }
 .faint { color: var(--ink-3); }
 .small { font-size: 12px; }
@@ -39,3 +40,18 @@ code, .mono { font-family: var(--mono); font-size: .93em; }
 .strong { font-weight: 600; }
 .nowrap { white-space: nowrap; }
 .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 目标站点图标 */
+.ticon {
+  position: relative;
+  display: inline-grid; place-items: center;
+  width: 18px; height: 18px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  overflow: hidden;
+  flex: none;
+}
+.ticon img { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); object-fit: contain; display: none; }
+.ticon.has-img img { display: block; }
+.ticon.has-img .ticon-fb { display: none; }
+.ticon-fb { font-size: 10px; font-weight: 700; color: var(--ink-2); line-height: 1; }

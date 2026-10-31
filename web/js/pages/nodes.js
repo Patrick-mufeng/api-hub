@@ -1,24 +1,23 @@
 // ============ 节点池：全量矩阵表格 ============
-import { $, FAV_LABEL, api, debounce, el, flag, fmtAgo, fmtMs, fmtTimeSec, latBadge } from '../core.js';
+import { api, ccCell, debounce, el, flag, fmtAgo, fmtTimeSec, FAV_LABEL, latBadge, targetIcon } from '../core.js';
 import { VTable } from '../vtable.js';
 import { drawer, toast } from '../ui.js';
-import { slideIn } from '../motion.js';
-import { api as api2 } from '../core.js';
 
 export const title = '节点池';
 
 const state = { sort: { key: 'best', dir: 'asc' }, selected: new Set(), data: null };
+const testing = new Map();   // node_id -> true（手动单测中）
 
 export async function render(host, ctx) {
   const card = el('div', { class: 'card anim-in' });
   host.append(card);
   const toolbar = el('div', { class: 'toolbar' });
   card.append(toolbar);
-
-  const tableWrap = el('div', { style: { height: 'calc(100vh - 190px)', minHeight: '380px', display: 'flex' } });
+  const tableWrap = el('div', { style: { height: 'calc(100vh - 200px)', minHeight: '380px', display: 'flex' } });
   card.append(tableWrap);
 
   let vt = null;
+  const filters = { alive: '', fav: '', cc: '', type: '', target: '', q: '' };
 
   async function load() {
     const p = new URLSearchParams();
@@ -29,8 +28,6 @@ export async function render(host, ctx) {
     buildToolbar();
     buildTable();
   }
-
-  const filters = { alive: '', fav: '', cc: '', type: '', target: '', q: '' };
 
   function buildToolbar() {
     const d = state.data;
@@ -78,17 +75,18 @@ export async function render(host, ctx) {
 
   function cols() {
     const d = state.data;
-    const base = [
-      { key: 'name', label: '节点', w: 250, sort: true },
-      { key: 'type', label: '协议', w: 72 },
+    return [
+      { key: 'name', label: '节点', w: 236, sort: true },
+      { key: 'cc', label: '国家', w: 84 },
+      { key: 'type', label: '协议', w: 76 },
       ...(d.targets || []).filter(t => t.enabled).map(t => ({
-        key: `t${t.id}`, label: t.name, w: 86, align: 'center',
+        key: `t${t.id}`, label: t.name, w: 92, align: 'center', iconNode: targetIcon(t.url, 15),
       })),
       { key: 'best', label: '最佳延迟', w: 92, sort: true, align: 'right' },
       { key: 'fav', label: '收藏', w: 86 },
-      { key: 'checked', label: '最近检查', w: 108, sort: true },
+      { key: 'checked', label: '最近检查', w: 104, sort: true },
+      { key: 'test', label: '测试', w: 60, align: 'center' },
     ];
-    return base;
   }
 
   function buildTable() {
@@ -96,7 +94,7 @@ export async function render(host, ctx) {
     if (vt) { vt.destroy(); tableWrap.innerHTML = ''; }
     vt = new VTable({
       cols: cols(),
-      rowH: 34,
+      rowH: 36,
       sort: state.sort,
       onSort: (s) => { state.sort = s; load(); },
       onRowClick: (row) => openDetail(row.id),
@@ -111,10 +109,11 @@ export async function render(host, ctx) {
                 buildToolbar();
               },
             }),
-            el('span', { class: 'flag' }, flag(row.cc)),
             el('span', { class: 'trunc', title: row.name }, row.name));
         }
+        if (c.key === 'cc') return ccCell(row.cc);
         if (c.key === 'type') return el('span', { class: 'type-chip' }, row.type);
+        if (c.key === 'test') return testBtn(row);
         if (c.key.startsWith('t')) {
           const tid = c.key.slice(1);
           const v = pt[tid];
@@ -137,23 +136,80 @@ export async function render(host, ctx) {
     vt.setRows(d.nodes || []);
   }
 
+  // ---- 手动单测：触发 + 轮询 + 动画 ----
+  function testBtn(row) {
+    if (testing.has(row.id)) {
+      return el('span', { class: 'playbtn testing', title: '测试中…' }, el('span', { class: 'spin' }));
+    }
+    return el('button', {
+      class: 'playbtn', title: '立即测试此节点',
+      onclick: (e) => { e.stopPropagation(); testOne(row); },
+    }, el('span', { html: '<svg viewBox="0 0 10 10"><path d="M2 1.2v7.6L8.6 5z" fill="currentColor"/></svg>' }));
+  }
+
+  function testOne(row) {
+    if (testing.has(row.id)) return;
+    const before = row.last_checked || 0;
+    testing.set(row.id, true);
+    vt.paint();
+    api('/api/nodes/retest', { method: 'POST', body: { ids: [row.id] } }).then((r) => {
+      if (!r.ok) {
+        testing.delete(row.id);
+        vt.paint();
+        toast(r.msg || '无法启动测试', 'warn');
+        return;
+      }
+      const t0 = Date.now();
+      const poll = setInterval(async () => {
+        try {
+          const d = await api(`/api/nodes/${row.id}`);
+          if ((d.node.last_checked || 0) > before || Date.now() - t0 > 60000) {
+            clearInterval(poll);
+            testing.delete(row.id);
+            const i = state.data.nodes.findIndex(n => n.id === row.id);
+            if (i >= 0) {
+              const { node } = d;
+              Object.assign(state.data.nodes[i], {
+                alive: node.alive, best_latency: node.best_latency,
+                per_target: node.per_target, last_checked: node.last_checked,
+                fav_status: node.fav_status, pass_streak: node.pass_streak, fail_streak: node.fail_streak,
+                _flash: true,
+              });
+            }
+            vt.paint();
+            setTimeout(() => {
+              const n = state.data.nodes.find(x => x.id === row.id);
+              if (n) { delete n._flash; }
+            }, 800);
+          }
+        } catch {
+          clearInterval(poll);
+          testing.delete(row.id);
+          vt.paint();
+        }
+      }, 2500);
+    }).catch(() => { testing.delete(row.id); vt.paint(); });
+  }
+
   async function openDetail(id) {
     const data = await api(`/api/nodes/${id}`).catch(() => null);
     if (!data) return;
-    const { node, checks, events } = data;
+    const { node, events } = data;
+    const targets = (state.data.targets || []).filter(t => t.enabled);
     drawer(`${flag(node.cc)} ${node.name}`, (body) => {
       body.append(
         el('div', { class: 'drawer-sec' },
           el('h4', {}, '当前矩阵'),
-          el('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
-            ...(state.data.targets || []).filter(t => t.enabled).map(t => {
+          el('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
+            ...targets.map(t => {
               const v = node.per_target[t.id];
-              return el('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px' } },
+              return el('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '5px' } },
+                targetIcon(t.url, 16),
                 el('span', { class: 'xsmall faint' }, t.name),
                 v ? (v.ok ? latBadge(v.ms) : el('span', { class: 'lat fail' }, '✕'))
                   : el('span', { class: 'lat na' }, '·'));
             }),
-            el('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px' } },
+            el('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '5px' } },
               el('span', { class: 'xsmall faint' }, '最佳'),
               latBadge(node.best_latency)))),
         el('div', { class: 'drawer-sec' },

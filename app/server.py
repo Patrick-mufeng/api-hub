@@ -60,7 +60,7 @@ def overview():
                            ELSE '1500+' END bucket, COUNT(*) n
                FROM nodes WHERE alive=1 AND best_latency IS NOT NULL GROUP BY bucket""")]
         targets = [dict(r) for r in c.execute(
-            "SELECT id,name,enabled,timeout_s FROM targets ORDER BY sort,id")]
+            "SELECT id,name,url,enabled,timeout_s FROM targets ORDER BY sort,id")]
         # 每目标可用率（基于最近一轮 node_checks）
         last_rid = last["id"] if last else 0
         rates = {r["target_id"]: r["rate"] for r in c.execute(
@@ -122,7 +122,7 @@ def list_nodes(alive: str = "", fav: str = "", cc: str = "", type: str = "",
         ccs = [r["cc"] for r in c.execute(
             "SELECT DISTINCT cc FROM nodes WHERE cc<>'' ORDER BY cc")]
         targets = [dict(r) for r in c.execute(
-            "SELECT id,name,enabled FROM targets ORDER BY sort,id")]
+            "SELECT id,name,url,enabled FROM targets ORDER BY sort,id")]
     for n in nodes:
         n["per_target"] = json.loads(n["per_target"]) if n["per_target"] else {}
     return {"nodes": nodes, "types": types, "ccs": ccs, "targets": targets}

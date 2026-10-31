@@ -10,7 +10,7 @@ function svg(w, h) {
 }
 
 // 折线/面积图：data [{x: ts, y: n}]
-export function lineChart(data, { h = 140, color = '#2b5fd9', fill = 'rgba(43,95,217,.09)' } = {}) {
+export function lineChart(data, { h = 140, color = '#0B4DE3', fill = 'rgba(11,77,227,.09)' } = {}) {
   const w = 600;
   if (!data.length) return emptyChart(h);
   const ys = data.map(d => d.y);
@@ -43,7 +43,7 @@ export function barChart(data, { h = 150 } = {}) {
     const r = document.createElementNS(NS, 'rect');
     r.setAttribute('x', i * bw + bw * .18); r.setAttribute('width', bw * .64);
     r.setAttribute('y', h - 22 - bh); r.setAttribute('height', Math.max(0, bh));
-    r.setAttribute('rx', 2); r.setAttribute('fill', d.color || '#2b5fd9');
+    r.setAttribute('rx', 2); r.setAttribute('fill', d.color || '#0B4DE3');
     s.append(r);
     tips.push({ x: i * bw + bw / 2, tip: `${d.label} · ${d.y}` });
   });
@@ -51,7 +51,7 @@ export function barChart(data, { h = 150 } = {}) {
 }
 
 // 横向条（目标网站可用率等）
-export function hbar(label, pct, color = '#2b5fd9', right = '') {
+export function hbar(label, pct, color = '#0B4DE3', right = '') {
   const wrap = document.createElement('div');
   wrap.style.cssText = 'display:grid;grid-template-columns:86px 1fr 52px;gap:10px;align-items:center;font-size:12px';
   const bar = document.createElement('div');

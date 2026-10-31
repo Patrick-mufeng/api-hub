@@ -39,7 +39,9 @@ export class VTable {
       th.className = 'vt-col';
       th.style.flex = `0 0 ${c.w}px`;
       th.style.textAlign = c.align || 'left';
-      th.textContent = c.label;
+      th.textContent = '';
+      if (c.iconNode) th.appendChild(c.iconNode);
+      th.appendChild(document.createTextNode(c.label));
       if (c.sort) {
         th.classList.add('sortable');
         th.addEventListener('click', () => {

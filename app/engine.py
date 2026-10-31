@@ -185,20 +185,33 @@ def _run_round_body(ctx: Ctx, cfg: dict, round_id: int):
     if ctx.cancelled:
         return
 
-    # ---- 3. 入库（全量，含死节点）----
+    # ---- 3. 入库预筛：没用的节点（端口不通）不进池，减轻测试压力 ----
     ctx.stage("store", 0.25)
     servers = [p["server"] for _u, p in uniq.values()]
     geo = collect.geo_lookup(servers, ctx.log) if servers else {}
-    new_count = 0
-    with db.conn() as c:
-        existing = {r["fp"]: r["id"] for r in c.execute("SELECT id,fp FROM nodes")}
-        for fp, (u, p) in uniq.items():
-            if fp in existing:
-                c.execute("UPDATE nodes SET last_seen=? WHERE id=?",
-                          (time.time(), existing[fp]))
-            else:
+    existing = {r["fp"]: r["id"] for r in db.conn().execute("SELECT id,fp FROM nodes").fetchall()}
+    brand_new = [(fp, u, p) for fp, (u, p) in uniq.items() if fp not in existing]
+    fresh_ids: set[int] = set()   # 本轮刚入库的（刚过预筛，无需再测）
+    prescreen_timeout = float(cfg.get("prescreen_timeout", 3.0))
+
+    if brand_new:
+        ctx.log(f"入库预筛 {len(brand_new)} 个新节点（端口不通的不进池）")
+
+        def _alive(args):
+            fp, u, p = args
+            return fp, prescreen_alive(p, prescreen_timeout)
+
+        kept = []
+        with ThreadPoolExecutor(max_workers=200) as ex:
+            for fp, alive in ex.map(_alive, brand_new):
+                if alive:
+                    kept.append(fp)
+        rejected = len(brand_new) - len(kept)
+        with db.conn() as c:
+            for fp in kept:
+                u, p = uniq[fp]
                 name = str(p.get("name") or p["type"])[:60]
-                c.execute(
+                cur = c.execute(
                     """INSERT INTO nodes(fp,name,type,server,port,cc,raw_uri,proxy_json,
                        source_id,first_seen,last_seen)
                        VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
@@ -206,19 +219,32 @@ def _run_round_body(ctx: Ctx, cfg: dict, round_id: int):
                      geo.get(str(p.get("server") or ""), ""), u[:2000],
                      json.dumps(p, ensure_ascii=False),
                      0, time.time(), time.time()))
-                new_count += 1
-        c.commit()
-    total = db.conn().execute("SELECT COUNT(*) FROM nodes").fetchone()[0]
-    ctx.log(f"新节点 {new_count} 个，全库共 {total} 个")
+                fresh_ids.add(cur.lastrowid)
+            for fp, _u, _p in uniq.items():
+                if fp in existing:
+                    c.execute("UPDATE nodes SET last_seen=? WHERE id=?", (time.time(), existing[fp]))
+            c.commit()
+        if rejected:
+            ctx.queue_event(f"入库过滤：淘汰 {rejected} 个端口不通的新节点", "info")
+        ctx.log(f"新节点入库 {len(kept)} 个（淘汰 {rejected}），全库共 "
+                f"{db.conn().execute('SELECT COUNT(*) FROM nodes').fetchone()[0]} 个")
+    else:
+        with db.conn() as c:
+            for fp in existing:
+                if fp in uniq:
+                    c.execute("UPDATE nodes SET last_seen=? WHERE id=?",
+                              (time.time(), existing[fp]))
+            c.commit()
     if ctx.cancelled:
         return
 
-    # ---- 4. 端口预筛 ----
+    # ---- 4. 端口预筛（刚入库的新节点刚过筛，跳过）----
     ctx.stage("prescreen", 0.35)
     with db.conn() as c:
         all_nodes = [dict(r) for r in c.execute(
             "SELECT id,fp,proxy_json FROM nodes ORDER BY id")]
-    prescreen_timeout = float(cfg.get("prescreen_timeout", 3.0))
+    if fresh_ids:
+        all_nodes = [n for n in all_nodes if n["id"] not in fresh_ids]
     ctx.log(f"端口预筛 {len(all_nodes)} 个节点（超时 {prescreen_timeout}s）")
     survivors: list[dict] = []
     checked = 0

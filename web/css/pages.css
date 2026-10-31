@@ -1,7 +1,7 @@
 /* ============ 页面专属 ============ */
 
 /* -------- 主页 -------- */
-.sub-card { display: flex; flex-direction: column; gap: 8px; }
+.sub-card { display: flex; flex-direction: column; gap: 10px; }
 .sub-card .sub-name { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }
 .steps { counter-reset: step; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--ink-2); }
 .steps li { counter-increment: step; display: flex; gap: 9px; padding: 3px 0; }
@@ -10,40 +10,48 @@
   flex: none;
   width: 17px; height: 17px; line-height: 17px;
   text-align: center;
-  background: var(--surface-3); border-radius: 50%;
+  background: var(--surface-3); border-radius: 3px;
   font-family: var(--mono); font-size: 10.5px; color: var(--ink-2);
   margin-top: 2px;
 }
 .funnel { display: flex; align-items: stretch; gap: 0; }
 .funnel .f-step { flex: 1; text-align: center; position: relative; padding: 0 4px; }
-.funnel .f-num { font-family: var(--mono); font-size: 20px; font-weight: 700; }
+.funnel .f-num { font-family: var(--display); font-size: 26px; font-weight: 500; letter-spacing: -.02em; }
 .funnel .f-lab { font-size: 11px; color: var(--ink-3); }
-.funnel .f-arrow { align-self: center; color: var(--ink-3); font-size: 14px; padding: 0 2px; }
+.funnel .f-arrow { align-self: center; color: var(--border-strong); font-size: 15px; padding: 0 2px; }
 
 .chart-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: var(--ink-2); }
 .chart-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
 
+/* 目标连通率行 */
+.tgt-rate { display: grid; grid-template-columns: 120px 1fr 56px; gap: 10px; align-items: center; font-size: 12.5px; }
+.tgt-rate .t-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tgt-rate .t-name .t-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tgt-rate .bar { height: 7px; background: var(--surface-3); border-radius: 2px; overflow: hidden; }
+.tgt-rate .bar i { display: block; height: 100%; border-radius: 2px; transition: width .5s; }
+.tgt-rate .pct { font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); text-align: right; }
+
 /* -------- 节点池 -------- */
-.matrix-cell { text-align: center; }
 .node-name-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.fav-mark { font-size: 11px; }
+.node-name-cell input[type="checkbox"] { accent-color: var(--accent); flex: none; }
 
 /* -------- 收藏库 -------- */
-.vault-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
-.vault-card { padding: 13px 15px; display: flex; flex-direction: column; gap: 8px; }
+.vault-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
+.vault-card { padding: 15px 17px; display: flex; flex-direction: column; gap: 9px; }
 .vault-card .v-head { display: flex; align-items: center; gap: 8px; }
 .vault-card .v-name { font-weight: 600; font-size: 13px; }
-.vault-card .v-lat { display: flex; gap: 6px; flex-wrap: wrap; }
+.vault-card .v-lat { display: flex; flex-direction: column; gap: 6px; }
+.vault-card .v-lat .v-tgt { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
+.vault-card .v-lat .v-tgt .t-name { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-2); min-width: 0; }
 .vault-card .v-foot { display: flex; align-items: center; gap: 8px; color: var(--ink-3); font-size: 11.5px; }
-.vault-card.risk { border-color: #eec3c3; background: #fffafa; }
+.vault-card.risk { border-color: #F0C0C0; background: #FFFBFB; }
 .vault-card .v-risk { font-size: 11.5px; color: var(--danger); }
 
 /* -------- 设置 -------- */
-.set-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; align-items: start; }
-@media (max-width: 1100px) { .set-grid { grid-template-columns: 1fr; } }
+.set-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1180px) { .set-grid { grid-template-columns: 1fr; } }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .form-row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-.set-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
 
 .src-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .src-row:last-child { border-bottom: none; }
@@ -53,6 +61,3 @@
 .tgt-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .tgt-row:last-child { border-bottom: none; }
 .tgt-url { font-family: var(--mono); font-size: 11px; color: var(--ink-3); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-
-/* -------- 日志 -------- */
-.log-filter { display: flex; gap: 8px; align-items: center; }

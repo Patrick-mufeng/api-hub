@@ -1,5 +1,5 @@
 // ============ 收藏库：稳定资产卡片流 ============
-import { FAV_LABEL, api, el, flag, fmtAgo, fmtTime, latBadge } from '../core.js';
+import { FAV_LABEL, api, el, flag, flagImg, fmtAgo, fmtTime, latBadge, targetIcon } from '../core.js';
 import { toast } from '../ui.js';
 import { enter } from '../motion.js';
 import { onTick } from '../shell.js';
@@ -72,15 +72,23 @@ function vaultCard(n, targets, outN) {
   const risk = n.fail_streak > 0;
   return el('div', { class: `card vault-card ${risk ? 'risk' : ''}` },
     el('div', { class: 'v-head' },
-      el('span', { class: 'flag' }, flag(n.cc)),
+      (() => {
+        const cell = el('span', { class: 'cc-cell' });
+        const fi = flagImg(n.cc);
+        if (fi) cell.append(fi, el('span', { class: 'cc' }, n.cc.toUpperCase()));
+        else cell.append(el('span', { class: 'cc faint' }, '—'));
+        return cell;
+      })(),
       el('span', { class: 'v-name trunc', title: n.name }, n.name),
       el('span', { class: 'spacer' }),
       el('span', { class: `badge ${n.fav_status === 'locked' ? 'b-blue' : 'b-green'}` }, FAV_LABEL[n.fav_status] || '')),
     el('div', { class: 'v-lat' },
       targets.map(t => {
         const v = pt[t.id];
-        return el('span', { style: { display: 'inline-flex', gap: '4px', alignItems: 'center' } },
-          el('span', { class: 'xsmall faint' }, t.name),
+        return el('div', { class: 'v-tgt' },
+          el('span', { class: 't-name' },
+            targetIcon(t.url, 17),
+            el('span', { class: 'trunc' }, t.name)),
           v ? (v.ok ? latBadge(v.ms) : el('span', { class: 'lat fail', title: v.err }, '✕'))
             : el('span', { class: 'lat na' }, '·'));
       })),
