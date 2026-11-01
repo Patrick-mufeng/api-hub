@@ -113,7 +113,12 @@ export function targetIcon(url, size = 18) {
     (domain === 'chat.openai.com' ? BRAND_SVG['openai.com'] : null);
   const wrap = el('span', { class: 'ticon', style: { width: size + 'px', height: size + 'px' }, title: domain });
   if (svg) {
-    wrap.appendChild(el('span', { html: svg, style: { width: '100%', height: '100%', display: 'block' } }));
+    // 关键：内层容器必须 line-height:0 —— 否则 span 内会产生行框，
+    // 把高度撑到 ~38px，而 .ticon 只有 15px 且 overflow:hidden，图标只露出上半截
+    wrap.appendChild(el('span', {
+      html: svg,
+      style: { width: '100%', height: '100%', display: 'block', lineHeight: '0' },
+    }));
     wrap.classList.add('has-img');
     return wrap;
   }

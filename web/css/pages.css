@@ -414,3 +414,62 @@
 .btn:focus-visible, .nav-item:focus-visible, .seg button:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
+
+/* ============================================================
+   设置页 v2：左侧分组导航 + 右侧单页内容
+   ============================================================ */
+.set-shell {
+  display: grid;
+  grid-template-columns: 232px 1fr;
+  gap: var(--gap);
+  align-items: start;
+  min-height: 0;
+}
+
+/* ---- 左侧导航 ---- */
+.set-nav {
+  display: flex; flex-direction: column; gap: 3px;
+  position: sticky; top: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 10px;
+  box-shadow: var(--shadow-1);
+}
+.set-navitem {
+  display: flex; align-items: flex-start; gap: 10px;
+  width: 100%; text-align: left;
+  padding: 10px 11px; border: 0; background: transparent;
+  border-radius: var(--r-sm); cursor: pointer;
+  font-family: inherit; color: var(--ink-2);
+  transition: background .16s ease, color .16s ease;
+}
+.set-navitem:hover { background: var(--surface-3); color: var(--ink); }
+.set-navitem.on { background: var(--accent-soft); color: var(--accent); }
+.set-navitem .set-ic {
+  width: 17px; height: 17px; flex: none; margin-top: 1px; opacity: .8;
+}
+.set-navitem .set-ic svg { width: 100%; height: 100%; display: block; }
+.set-navitem.on .set-ic { opacity: 1; }
+.set-navitem .set-tx { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.set-navitem .set-tx b { font-size: 12.5px; font-weight: 620; line-height: 1.35; }
+.set-navitem .set-tx span { font-size: 10.5px; color: var(--ink-4); line-height: 1.35; }
+.set-navitem.on .set-tx span { color: var(--accent); opacity: .72; }
+
+/* ---- 右侧面板：一次只显示一组 ---- */
+.set-panes { min-width: 0; }
+.set-pane { display: none; }
+.set-pane.on { display: block; animation: paneIn .26s cubic-bezier(.4,0,.2,1); }
+@keyframes paneIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+.set-pane > .card { margin-bottom: var(--gap); }
+.set-pane > .card:last-child { margin-bottom: 0; }
+
+@media (max-width: 1200px) {
+  .set-shell { grid-template-columns: 1fr; }
+  .set-nav { position: static; flex-direction: row; flex-wrap: wrap; }
+  .set-navitem { width: auto; flex: 1 1 180px; }
+  .set-navitem .set-tx span { display: none; }
+}

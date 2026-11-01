@@ -13,20 +13,55 @@ export async function render(host, ctx) {
   const sources = sourcesData.sources || [];
   const draft = { ...cfg };
 
-  const grid = el('div', { class: 'set-grid' });
-  host.append(grid, saveBar(draft));
+  // ---- 左侧分组导航 + 右侧内容 ----
+  const shell = el('div', { class: 'set-shell' });
+  const nav = el('nav', { class: 'set-nav' });
+  const panes = el('div', { class: 'set-panes' });
+  shell.append(nav, panes);
+  host.append(shell, saveBar(draft));
   enter(host);
 
-  // 分区排布：调度/收藏/数据 一行；目标/来源 一行；订阅/告警 一行
-  grid.append(
-    schedCard(draft),
-    vaultCard(draft),
-    dataCard(draft),
-    targetsCard(targets),
-    sourcesCard(sources),
-    subsCard(subs),
-    alertsCard(draft),
-  );
+  const GROUPS = [
+    { id: 'sched',   label: '调度与测试', desc: '轮次节奏、并发与预筛', icon: 'M12 6v6l4 2 M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z',
+      build: () => schedCard(draft) },
+    { id: 'targets', label: '目标站点',   desc: '连通性探测的目标网址', icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20 M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z',
+      build: () => targetsCard(targets) },
+    { id: 'sources', label: '采集来源',   desc: 'TG 频道与订阅链接', icon: 'M4 7h16 M4 12h16 M4 17h10',
+      build: () => sourcesCard(sources) },
+    { id: 'vault',   label: '收藏规则',   desc: '进出轮数与硬上限', icon: 'M4 8h16v11H4z M4 8 6 4h12l2 4 M12 12v4',
+      build: () => vaultCard(draft) },
+    { id: 'subs',    label: '订阅分发',   desc: '双链接的格式与过滤', icon: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
+      build: () => subsCard(subs) },
+    { id: 'alerts',  label: '告警',       desc: '阈值规则与 Webhook', icon: 'M18 15V10a6 6 0 1 0-12 0v5l-1 2h14z M10 20a2 2 0 0 0 4 0',
+      build: () => alertsCard(draft) },
+    { id: 'data',    label: '数据维护',   desc: '保留策略与备份', icon: 'M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3z M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6',
+      build: () => dataCard(draft) },
+  ];
+
+  let active = GROUPS[0].id;
+
+  GROUPS.forEach((g) => {
+    const btn = el('button', {
+      class: 'set-navitem' + (g.id === active ? ' on' : ''),
+      'data-g': g.id,
+      onclick: () => {
+        active = g.id;
+        nav.querySelectorAll('.set-navitem').forEach(b => b.classList.toggle('on', b.dataset.g === g.id));
+        panes.querySelectorAll('.set-pane').forEach(p => p.classList.toggle('on', p.dataset.g === g.id));
+        panes.scrollTop = 0;
+      },
+    },
+      el('span', { class: 'set-ic', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + g.icon + '"/></svg>' }),
+      el('span', { class: 'set-tx' },
+        el('b', {}, g.label),
+        el('span', {}, g.desc)));
+
+    nav.appendChild(btn);
+
+    const pane = el('div', { class: 'set-pane' + (g.id === active ? ' on' : ''), 'data-g': g.id });
+    pane.appendChild(g.build());
+    panes.appendChild(pane);
+  });
 
   function field(lab, key, { type = 'number', hint = '', width } = {}) {
     const input = el('input', {

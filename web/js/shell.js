@@ -2,6 +2,44 @@
 import { $, api, el, fmtDur } from './core.js';
 import { toast } from './ui.js';
 
+// 像素风地球 logo（16×16 网格，crispEdges 保证像素锐利）
+const LOGO_SVG = `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+  <defs><linearGradient id="globeG" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#8B7BE8"/><stop offset="100%" stop-color="#5A48BC"/>
+  </linearGradient></defs>
+  <g fill="url(#globeG)">
+    <rect x="5" y="0" width="6" height="1"/><rect x="3" y="1" width="10" height="1"/>
+    <rect x="2" y="2" width="12" height="1"/><rect x="1" y="3" width="14" height="10"/>
+    <rect x="2" y="13" width="12" height="1"/><rect x="3" y="14" width="10" height="1"/>
+    <rect x="5" y="15" width="6" height="1"/>
+  </g>
+  <g fill="#FFFFFF" opacity=".92">
+    <rect x="4" y="3" width="2" height="2"/><rect x="6" y="4" width="1" height="2"/>
+    <rect x="3" y="5" width="2" height="1"/><rect x="9" y="3" width="3" height="1"/>
+    <rect x="11" y="4" width="1" height="2"/><rect x="10" y="5" width="2" height="1"/>
+    <rect x="4" y="8" width="2" height="3"/><rect x="3" y="9" width="1" height="2"/>
+    <rect x="9" y="7" width="2" height="2"/><rect x="10" y="9" width="2" height="2"/>
+    <rect x="8" y="11" width="2" height="1"/>
+  </g>
+  <g fill="#FFFFFF" opacity=".34">
+    <rect x="3" y="3" width="1" height="1"/><rect x="4" y="2" width="2" height="1"/>
+  </g>
+  <g fill="#4E3DA8" opacity=".42">
+    <rect x="7" y="1" width="1" height="1"/><rect x="7" y="14" width="1" height="1"/>
+    <rect x="1" y="7" width="1" height="2"/><rect x="14" y="7" width="1" height="2"/>
+  </g>
+</svg>`;
+
+
+// 页面标题与副标题：给每个页面一个明确的信息承诺，而不是干巴巴的名字
+const PAGE_META = {
+  home:     { title: '节点总览', sub: '本轮采集、连通与收藏的全景视图' },
+  nodes:    { title: '节点池',   sub: '全量节点 × 目标网站连通矩阵，按延迟排序' },
+  vault:    { title: '收藏库',   sub: '连续多轮稳定可用的节点资产' },
+  logs:     { title: '事件日志', sub: '采集、测试、收藏与告警的完整流水' },
+  settings: { title: '设置',     sub: '调度、目标站点、订阅与数据维护' },
+};
+
 const routes = {};   // name -> {title, render}
 let current = null;  // {name, page}
 const tickers = new Set();  // 页面注册的定时刷新
@@ -44,8 +82,8 @@ function buildSidebar() {
   const sidebar = document.getElementById('sidebar');
   sidebar.append(
     el('div', { class: 'brand' },
-      el('span', { class: 'brand-mark' }, 'S'),
-      el('span', { class: 'brand-name' }, 'subhub'),
+      el('span', { class: 'brand-mark', html: LOGO_SVG }),
+      el('span', { class: 'brand-name' }, 'API-HUB'),
       el('span', { class: 'brand-ver' }, 'v3')),
     nav,
     el('div', { class: 'side-foot' },
@@ -108,19 +146,27 @@ function stageLabel(s) {
   return { collect: '采集', parse: '解析', store: '入库', prescreen: '预筛', matrix: '矩阵测试', store_results: '落库' }[s] || '测试';
 }
 
-function buildTopbar(title) {
+function buildTopbar(name, title) {
   const topbar = document.getElementById('topbar');
   topbar.innerHTML = '';
+  const meta = PAGE_META[name] || { sub: '' };
+
   topbar.append(
-    el('h1', {}, title),
+    el('div', { class: 'tb-head' },
+      el('div', { class: 'tb-crumb' },
+        el('span', { class: 'tb-brand' }, 'API-HUB'),
+        el('span', { class: 'tb-sep' }, '/'),
+        el('span', { class: 'tb-cur' }, title)),
+      el('h1', { class: 'tb-title' }, meta.title || title),
+      meta.sub ? el('div', { class: 'tb-sub' }, meta.sub) : null),
     el('div', { class: 'spacer' }),
     el('div', { class: 'sched-chip', id: 'sched-chip' },
       el('span', { class: 'dot' }),
       el('span', { id: 'sched-chip-text' }, '调度运行中')),
     el('button', {
-      class: 'btn primary sm', id: 'btn-run',
+      class: 'btn primary', id: 'btn-run',
       onclick: async (e) => {
-        e.target.disabled = true;
+        e.currentTarget.disabled = true;
         try {
           const r = await api('/api/run', { method: 'POST' });
           if (!r.ok) toast(r.msg || '无法启动', 'warn');
@@ -128,7 +174,9 @@ function buildTopbar(title) {
         } catch (err) { toast(err.message, 'err'); }
         setTimeout(tick, 300);
       },
-    }, '立即测试'),
+    },
+      el('span', { html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>' }),
+      '立即测试'),
   );
 }
 
@@ -149,7 +197,7 @@ export async function go(name) {
   host.classList.toggle('is-fill', !!page.fill);
   document.querySelectorAll('.nav-item').forEach(a =>
     a.classList.toggle('active', a.dataset.nav === name));
-  buildTopbar(page.title);
+  buildTopbar(name, page.title);
   const inner = el('div', { class: 'page-inner' + (page.dash ? ' dash-inner' : '') });
   host.appendChild(inner);
   current = { name, page, cleanup: [] };
