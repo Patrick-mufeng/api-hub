@@ -2,6 +2,7 @@
 import { api, ccCell, debounce, el, flag, fmtAgo, fmtTimeSec, FAV_LABEL, latBadge, targetIcon } from '../core.js';
 import { VTable } from '../vtable.js';
 import { drawer, toast } from '../ui.js';
+import { select } from '../select.js';
 
 export const title = '节点池';
 export const fill = true;   // 表格内部滚动
@@ -33,20 +34,14 @@ export async function render(host, ctx) {
   function buildToolbar() {
     const d = state.data;
     toolbar.innerHTML = '';
-    const sel = (key, opts, label) => {
-      const s = el('select', {
-        // 已选非「全部」时高亮，一眼看出当前生效的筛选条件
-        class: 'select' + (filters[key] ? ' is-active' : ''),
-        onchange: (e) => {
-          filters[key] = e.target.value;
-          e.target.classList.toggle('is-active', !!e.target.value);
-          load();
-        },
-      }, el('option', { value: '' }, label),
-        ...opts.map(([v, t]) => el('option', { value: v, selected: filters[key] === v }, t)));
-      s.value = filters[key] || '';
-      return s;
-    };
+    const sel = (key, opts, label) => select(
+      [['', label], ...opts],
+      {
+        value: filters[key] || '',
+        placeholder: label,
+        onChange: (v) => { filters[key] = v; load(); },
+      }
+    );
     toolbar.append(
       el('input', {
         class: 'input', placeholder: '搜索名称 / 服务器…', value: filters.q,

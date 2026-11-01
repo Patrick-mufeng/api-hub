@@ -16,13 +16,16 @@ function watchdog(node, ms = 1600) {
 export function enter(scope) {
   const nodes = scope.querySelectorAll('.anim-in');
   if (!hasGsap() || !nodes.length) return;
+  // 页面可能在动画进行中被替换，此时节点已脱离文档，动画会留下 opacity:0
+  const alive = [...nodes].filter(n => n.isConnected);
+  if (!alive.length) return;
   const g = window.gsap;
-  g.from(nodes, {
+  g.from(alive, {
     y: 8, opacity: 0, duration: .34, ease: 'power2.out',
     stagger: .045, clearProps: 'all',
-    onComplete: () => nodes.forEach(n => { n.style.opacity = ''; n.style.transform = ''; }),
+    onComplete: () => alive.forEach(n => { n.style.opacity = ''; n.style.transform = ''; }),
   });
-  nodes.forEach(n => watchdog(n));
+  alive.forEach(n => watchdog(n));
 }
 
 /** KPI 数字滚动 */

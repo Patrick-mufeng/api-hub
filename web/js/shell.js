@@ -98,8 +98,11 @@ function buildSidebar() {
 let lastState = null;
 
 async function tick() {
-  // 页面自己的刷新
-  for (const fn of tickers) {
+  // 页面自己的刷新。
+  // 先快照：回调内部可能调用 off() 修改 Set（如首页在轮次切换时重绘），
+  // 直接遍历 Set 会因并发修改而漏跑或报错。
+  for (const fn of [...tickers]) {
+    if (!tickers.has(fn)) continue;   // 已被其他回调注销
     try { await fn(); } catch { /* 页面自行容错 */ }
   }
   // 全局调度状态

@@ -354,3 +354,76 @@ label.field .select {
   min-width: 0;
 }
 .toolbar .select { flex: 0 0 auto; }
+
+/* ============================================================
+   自研下拉选择器 —— 完全替代原生 <select> 弹层
+   原生弹层由 OS 绘制（蓝底高亮/直角/系统字体），CSS 管不到
+   ============================================================ */
+.csel { position: relative; display: inline-block; min-width: 128px; }
+.csel-trigger {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; height: 34px;
+  padding: 0 11px 0 12px;
+  font: inherit; font-size: 12.5px; font-weight: 550;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  text-align: left;
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, color .18s ease;
+}
+.csel-trigger:hover { background: var(--surface-3); border-color: var(--border-strong); color: var(--ink); }
+.csel-trigger:focus-visible { outline: none; border-color: var(--accent-border); box-shadow: 0 0 0 3px rgba(109,91,208,.12); }
+.csel .csel-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csel .csel-caret { display: flex; flex: none; color: var(--ink-4); transition: transform .2s ease, color .18s ease; }
+.csel.open .csel-caret { transform: rotate(180deg); color: var(--accent); }
+/* 已选中非默认值时高亮 */
+.csel-trigger.is-active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+.csel-trigger.is-active .csel-caret { color: var(--accent); }
+
+/* ---- 浮层 ---- */
+.csel-menu {
+  position: absolute; top: calc(100% + 6px); left: 0;
+  min-width: 100%;
+  max-height: 264px; overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: 0 12px 32px rgba(52,64,104,.16), 0 2px 6px rgba(52,64,104,.06);
+  padding: 5px;
+  z-index: 200;
+  display: none;
+  animation: cselIn .16s cubic-bezier(.4,0,.2,1);
+}
+.csel.open .csel-menu { display: block; }
+.csel-menu.up { top: auto; bottom: calc(100% + 6px); }
+@keyframes cselIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+.csel-menu::-webkit-scrollbar { width: 6px; }
+.csel-menu::-webkit-scrollbar-thumb { background: #D8DEEA; border-radius: 6px; }
+
+/* ---- 选项 ---- */
+.csel-item {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0; background: transparent;
+  font: inherit; font-size: 12.5px; font-weight: 500;
+  color: var(--ink-2);
+  border-radius: var(--r-xs);
+  cursor: pointer; text-align: left;
+  white-space: nowrap;
+  transition: background .12s ease, color .12s ease;
+}
+.csel-item:hover { background: var(--surface-3); color: var(--ink); }
+.csel-item:focus-visible { outline: none; background: var(--accent-soft); color: var(--accent); }
+.csel .csel-item-label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.csel .csel-check { display: none; flex: none; color: var(--accent); }
+.csel-item.on { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+.csel-item.on .csel-check { display: flex; }
+
+/* 表单内撑满 */
+.form-row .csel, .form-row3 .csel, label.field .csel { width: 100%; min-width: 0; }

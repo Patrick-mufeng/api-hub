@@ -39,13 +39,26 @@ export async function render(host, ctx) {
   enter(page);
   paintCharts(page);
 
+  // 轮次进行中时刷新数据。
+  // 关键教训：不能在这里递归调用 render() —— 每层 render 都会再注册一个
+  // ticker，数量指数增长（1→2→4→8…），DOM 被反复重建，GSAP 让元素停在
+  // opacity:0，表现为「刷新后主页变空白」。这里只原地更新数值与进度。
+  let refreshing = false;
   const off = onTick(async () => {
-    const st = await api('/api/run/status').catch(() => null);
-    if (st && st.running) {
+    if (refreshing) return;
+    refreshing = true;
+    try {
+      const st = await api('/api/run/status').catch(() => null);
+      if (!st || !st.running) return;
+      // 只在首屏数据过期时重绘一次，且先注销自己再重渲染
       const fresh = await api('/api/overview').catch(() => null);
       if (!fresh) return;
-      page.innerHTML = '';
+      if (fresh.last_round && fresh.last_round.id === (o.last_round && o.last_round.id)) return;
+      off();
+      host.innerHTML = '';
       await render(host, ctx);
+    } finally {
+      refreshing = false;
     }
   });
   ctx.cleanup.push(off);

@@ -2,6 +2,7 @@
 import { api, el } from '../core.js';
 import { confirmDlg, copyBox, toast } from '../ui.js';
 import { enter } from '../motion.js';
+import { select } from '../select.js';
 
 export const title = '设置';
 
@@ -241,14 +242,13 @@ export async function render(host, ctx) {
           }, '删除')));
       }
       body.append(el('div', { class: 'form-row3', style: { paddingTop: '10px' } },
-        kindSel = el('select', { class: 'select' },
-          el('option', { value: 'tg' }, 'TG 频道'), el('option', { value: 'feed' }, '订阅链接')),
+        kindSel = select([['tg', 'TG 频道'], ['feed', '订阅链接']], { value: 'tg', full: true }),
         valInp = el('input', { class: 'input mono', placeholder: '频道名 / URL' }),
         el('button', {
           class: 'btn primary',
           onclick: async () => {
             try {
-              const kind = kindSel.value;
+              const kind = kindSel.getValue();
               await api('/api/sources', {
                 method: 'POST',
                 body: kind === 'tg' ? { kind, name: valInp.value } : { kind, name: valInp.value.split('//')[1] || valInp.value, url: valInp.value },
@@ -294,13 +294,11 @@ export async function render(host, ctx) {
           }, '重建链接')),
         urlBox,
         el('div', { class: 'form-row', style: { marginTop: '10px' } },
-          field2(el('select', {
-            class: 'select',
-            onchange: (e) => { s.format = e.target.value; saveSub(s, draftF); },
-          },
-            el('option', { value: 'clash', selected: s.format === 'clash' }, 'Clash / mihomo YAML'),
-            el('option', { value: 'v2ray', selected: s.format === 'v2ray' }, 'V2Ray base64')),
-            '输出格式'),
+          field2(select([['clash', 'Clash / mihomo YAML'], ['v2ray', 'V2Ray base64']], {
+            value: s.format || 'clash',
+            full: true,
+            onChange: (v) => { s.format = v; saveSub(s, draftF); },
+          }), '输出格式'),
           field2(numInput(draftF, 'max_latency', 'ms 上限'), '延迟上限（留空不限）')),
         el('div', { class: 'form-row' },
           field2(textInput(draftF, 'countries', 'US,SG'), '国家（逗号分隔，留空不限）'),

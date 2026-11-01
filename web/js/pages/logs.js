@@ -1,6 +1,7 @@
 // ============ 日志：系统事件流（固定外壳 + 内部滚动） ============
 import { $, api, el, fmtTimeSec } from '../core.js';
 import { enter } from '../motion.js';
+import { select } from '../select.js';
 
 export const title = '日志';
 export const fill = true;   // 撑满视口高度，内部滚动
@@ -38,15 +39,11 @@ export async function render(host, ctx) {
     el('span', { class: 'small faint', id: 'ev-count' }, ''));
 
   function sel(key, opts) {
-    const s = el('select', {
-      class: 'select',
-      onchange: () => {
-        filters[key] = s.value;
-        s.classList.toggle('is-active', !!s.value);
-        beforeId = 0; all = []; load();
-      },
-    }, ...opts.map(([v, t]) => el('option', { value: v }, t)));
-    return s;
+    return select(opts, {
+      value: filters[key] || '',
+      placeholder: opts[0] ? opts[0][1] : '全部',
+      onChange: (v) => { filters[key] = v; beforeId = 0; all = []; load(); },
+    });
   }
 
   async function load() {
