@@ -79,12 +79,12 @@ function kpiBand(o) {
     { lab: '节点总量', val: k.nodes_total, sub: (f.uniq || 0).toLocaleString() + ' 个本轮在册', metric: null },
     { lab: '本轮可用', val: k.alive, sub: '占预筛 ' + alivePct + '%', metric: 'accent', badge: delta },
     { lab: '收藏节点', val: k.vault, sub: '占可用 ' + vaultPct + '%', metric: null },
-    { lab: '距下次测试', val: null, sub: '到点自动执行', metric: null },
+    { lab: '距下次测试', val: null, sub: '到点自动执行', metric: null, duration: true },
   ];
 
   const band = el('div', { class: 'kpiband anim-in' });
   defs.forEach((d, i) => {
-    const valEl = el('div', { class: 'k-val display' }, i === 3 ? fmtDur(o.next_run_in) : '0');
+    const valEl = el('div', { class: 'k-val display' }, d.duration ? fmtDur(o.next_run_in) : '0');
     const card = el('div', { class: 'kpi' + (d.metric ? ' k-' + d.metric : '') },
       el('i', { class: 'k-tick' }),
       el('div', { class: 'k-lab' }, d.lab),
@@ -96,7 +96,7 @@ function kpiBand(o) {
           : null),
       el('div', { class: 'k-sub' }, d.sub));
     band.appendChild(card);
-    if (i === 3) {
+    if (d.duration) {
       const off = onTick(async () => {
         const fresh = await api('/api/overview').catch(() => null);
         if (fresh) valEl.textContent = fmtDur(fresh.next_run_in);
