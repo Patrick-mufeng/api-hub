@@ -416,12 +416,20 @@ export async function render(host, ctx) {
     api2.flag = false;
     settingsDirty = api2;
 
-    return el('div', { class: 'savebar' },
+    // 把保存条实际高度同步为 CSS 变量，让左侧导航精确避开它
+    const bar = el('div', { class: 'savebar' },
       el('div', { class: 'savebar-left' },
         el('span', { class: 'savebar-title' }, '参数设置'),
         state),
       el('span', { class: 'spacer' }),
       el('span', { class: 'savebar-hint' }, '目标 / 来源 / 订阅即时生效'),
       btn);
+
+    requestAnimationFrame(() => {
+      const h = bar.getBoundingClientRect().height || 63;
+      const mb = parseFloat(getComputedStyle(bar).marginBottom) || 18;
+      document.documentElement.style.setProperty('--savebar-offset', (h + mb + 6) + 'px');
+    });
+    return bar;
   }
 }
