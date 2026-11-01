@@ -473,3 +473,87 @@
   .set-navitem { width: auto; flex: 1 1 180px; }
   .set-navitem .set-tx span { display: none; }
 }
+
+/* ============================================================
+   设置页 v3：分区流 + 左侧锚点（替代分步面板）
+   设置是一次性通读的场景，平铺分区比来回切页更高效
+   ============================================================ */
+.set2 {
+  display: grid;
+  grid-template-columns: 208px 1fr;
+  gap: 28px;
+  align-items: start;
+}
+
+/* ---- 左侧锚点导航 ---- */
+.set2-aside {
+  position: sticky; top: 8px;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 14px 0 0;
+}
+.set2-navtitle {
+  font-size: 10px; font-weight: 700; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--ink-4);
+  padding: 0 10px 10px;
+}
+.set2-navitem {
+  display: flex; align-items: flex-start; gap: 9px;
+  padding: 9px 10px; border-radius: var(--r-sm);
+  text-decoration: none; color: var(--ink-3);
+  transition: background .16s ease, color .16s ease;
+}
+.set2-navitem:hover { background: var(--surface-3); color: var(--ink); }
+.set2-navitem.on { color: var(--accent); background: var(--accent-soft); }
+.set2-navitem .set2-tag {
+  flex: none; width: 18px; height: 18px; margin-top: 1px;
+  display: grid; place-items: center;
+  font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+  border-radius: 5px;
+  background: var(--surface-3); color: var(--ink-4);
+  transition: background .16s ease, color .16s ease;
+}
+.set2-navitem.on .set2-tag { background: var(--accent); color: #fff; }
+.set2-navitem .set2-navtx { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.set2-navitem .set2-navtx b { font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+.set2-navitem .set2-navtx span { font-size: 10.5px; color: var(--ink-4); line-height: 1.35; }
+.set2-navitem.on .set2-navtx span { color: var(--accent); opacity: .7; }
+
+/* ---- 右侧分区 ---- */
+.set2-main { display: flex; flex-direction: column; gap: 30px; min-width: 0; }
+.set2-sec { scroll-margin-top: 12px; }
+.set2-sechead {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 12px;
+}
+.set2-idx {
+  font-family: var(--mono); font-size: 11px; font-weight: 700;
+  color: var(--accent); opacity: .55; letter-spacing: .04em;
+  flex: none;
+}
+.set2-sectx { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.set2-sectx h2 {
+  font-size: 15px; font-weight: 680; letter-spacing: -.018em;
+  color: var(--ink); margin: 0; white-space: nowrap;
+}
+.set2-sectx p {
+  font-size: 11.5px; color: var(--ink-4); margin: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.set2-line { flex: 1; height: 1px; background: var(--border); min-width: 20px; }
+.set2-sec > .card { margin: 0; }
+
+/* 分区内的卡片头简化：标题已在分区头展示 */
+.set2-sec > .card > .card-head { display: none; }
+.set2-sec > .card > .card-body { padding: 18px 20px 20px; }
+
+@media (max-width: 1200px) {
+  .set2 { grid-template-columns: 1fr; gap: 16px; }
+  .set2-aside {
+    position: static; flex-direction: row; flex-wrap: wrap;
+    padding: 0; gap: 6px;
+  }
+  .set2-navtitle { display: none; }
+  .set2-navitem { padding: 7px 12px; background: var(--surface); border: 1px solid var(--border); }
+  .set2-navitem .set2-navtx span { display: none; }
+  .set2-sectx p { display: none; }
+}

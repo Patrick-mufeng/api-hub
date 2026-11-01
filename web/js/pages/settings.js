@@ -14,55 +14,83 @@ export async function render(host, ctx) {
   const sources = sourcesData.sources || [];
   const draft = { ...cfg };
 
-  // ---- 左侧分组导航 + 右侧内容 ----
-  const shell = el('div', { class: 'set-shell' });
-  const nav = el('nav', { class: 'set-nav' });
-  const panes = el('div', { class: 'set-panes' });
-  shell.append(nav, panes);
+  // ---- 分区流布局：按"配置对象"纵向分区，页内锚点跳转 ----
+  // 设置页是一次性通读的场景，不需要分步导航；分区 + 锚点更高效。
+  const shell = el('div', { class: 'set2' });
+  const aside = el('aside', { class: 'set2-aside' });
+  const main = el('div', { class: 'set2-main' });
+  shell.append(aside, main);
   host.append(shell, saveBar(draft));
   enter(host);
 
-  const GROUPS = [
-    { id: 'sched',   label: '调度与测试', desc: '轮次节奏、并发与预筛', icon: 'M12 6v6l4 2 M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z',
-      build: () => schedCard(draft) },
-    { id: 'targets', label: '目标站点',   desc: '连通性探测的目标网址', icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20 M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z',
-      build: () => targetsCard(targets) },
-    { id: 'sources', label: '采集来源',   desc: 'TG 频道与订阅链接', icon: 'M4 7h16 M4 12h16 M4 17h10',
-      build: () => sourcesCard(sources) },
-    { id: 'vault',   label: '收藏规则',   desc: '进出轮数与硬上限', icon: 'M4 8h16v11H4z M4 8 6 4h12l2 4 M12 12v4',
-      build: () => vaultCard(draft) },
-    { id: 'subs',    label: '订阅分发',   desc: '双链接的格式与过滤', icon: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
-      build: () => subsCard(subs) },
-    { id: 'alerts',  label: '告警',       desc: '阈值规则与 Webhook', icon: 'M18 15V10a6 6 0 1 0-12 0v5l-1 2h14z M10 20a2 2 0 0 0 4 0',
-      build: () => alertsCard(draft) },
-    { id: 'data',    label: '数据维护',   desc: '保留策略与备份', icon: 'M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3z M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6',
-      build: () => dataCard(draft) },
+  const SECTIONS = [
+    { id: 'sched',   name: '测试调度', desc: '轮次节奏与并发', tag: 'A',
+      icon: 'M12 6v6l4 2 M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z' },
+    { id: 'vault',   name: '自动收藏', desc: '进出规则与硬上限', tag: 'B',
+      icon: 'M4 8h16v11H4z M4 8 6 4h12l2 4 M12 12v4' },
+    { id: 'targets', name: '目标站点', desc: '连通性探测网址', tag: 'C',
+      icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20' },
+    { id: 'sources', name: '采集来源', desc: 'TG 频道与订阅', tag: 'D',
+      icon: 'M4 7h16 M4 12h16 M4 17h10' },
+    { id: 'subs',    name: '订阅分发', desc: '双链接格式过滤', tag: 'E',
+      icon: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7' },
+    { id: 'alerts',  name: '告警',     desc: '阈值与 Webhook', tag: 'F',
+      icon: 'M18 15V10a6 6 0 1 0-12 0v5l-1 2h14z M10 20a2 2 0 0 0 4 0' },
+    { id: 'data',    name: '数据维护', desc: '保留策略与备份', tag: 'G',
+      icon: 'M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3z M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6' },
   ];
 
-  let active = GROUPS[0].id;
-
-  GROUPS.forEach((g) => {
-    const btn = el('button', {
-      class: 'set-navitem' + (g.id === active ? ' on' : ''),
-      'data-g': g.id,
-      onclick: () => {
-        active = g.id;
-        nav.querySelectorAll('.set-navitem').forEach(b => b.classList.toggle('on', b.dataset.g === g.id));
-        panes.querySelectorAll('.set-pane').forEach(p => p.classList.toggle('on', p.dataset.g === g.id));
-        panes.scrollTop = 0;
+  // 左侧锚点导航
+  const navTitle = el('div', { class: 'set2-navtitle' }, '配置分组');
+  aside.appendChild(navTitle);
+  SECTIONS.forEach((sec) => {
+    aside.appendChild(el('a', {
+      class: 'set2-navitem', href: '#/settings', 'data-to': sec.id,
+      onclick: (e) => {
+        e.preventDefault();
+        const target = document.getElementById('sec-' + sec.id);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       },
     },
-      el('span', { class: 'set-ic', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + g.icon + '"/></svg>' }),
-      el('span', { class: 'set-tx' },
-        el('b', {}, g.label),
-        el('span', {}, g.desc)));
-
-    nav.appendChild(btn);
-
-    const pane = el('div', { class: 'set-pane' + (g.id === active ? ' on' : ''), 'data-g': g.id });
-    pane.appendChild(g.build());
-    panes.appendChild(pane);
+      el('span', { class: 'set2-tag' }, sec.tag),
+      el('span', { class: 'set2-navtx' },
+        el('b', {}, sec.name),
+        el('span', {}, sec.desc))));
   });
+
+  // 右侧分区内容
+  const builders = {
+    sched: schedCard, vault: vaultCard, targets: targetsCard,
+    sources: sourcesCard, subs: subsCard, alerts: alertsCard, data: dataCard,
+  };
+  const args = {
+    sched: draft, vault: draft, targets, sources, subs, alerts: draft, data: draft,
+  };
+
+  SECTIONS.forEach((sec, idx) => {
+    const block = el('section', { class: 'set2-sec', id: 'sec-' + sec.id },
+      el('div', { class: 'set2-sechead' },
+        el('span', { class: 'set2-idx' }, String(idx + 1).padStart(2, '0')),
+        el('div', { class: 'set2-sectx' },
+          el('h2', {}, sec.name),
+          el('p', {}, sec.desc)),
+        el('span', { class: 'set2-line' })));
+    block.appendChild(builders[sec.id](args[sec.id]));
+    main.appendChild(block);
+  });
+
+  // 滚动时高亮当前分区
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (en.isIntersecting) {
+        const id = en.target.id.replace('sec-', '');
+        aside.querySelectorAll('.set2-navitem').forEach((a) =>
+          a.classList.toggle('on', a.dataset.to === id));
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+  main.querySelectorAll('.set2-sec').forEach((el2) => observer.observe(el2));
+  ctx.cleanup.push(() => observer.disconnect());
 
   function field(lab, key, { type = 'number', hint = '', width } = {}) {
     const input = el('input', {
