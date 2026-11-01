@@ -39,3 +39,6 @@ references/
 .idea/
 Thumbs.db
 desktop.ini
+
+# ---- 工具本地状态（gh CLI 等）----
+.local/
