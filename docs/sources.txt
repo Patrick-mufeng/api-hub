@@ -1,0 +1,72 @@
+# API-HUB 采集源清单（61 个）
+
+# 格式： kind<TAB>name<TAB>url
+#   feed = 订阅链接（GitHub raw / 自建订阅）
+#   tg   = Telegram 公开频道（抓 t.me/s/{name}）
+#
+# 上游发现方法：
+#   1. awesome-vpn/awesome-vpn 的 config/radar.json 列了它抓的 GitHub 仓库
+#   2. awesome-vpn/awesome-vpn 的 config/channels.json 列了 863 个 TG 频道及其产出量
+#   3. 按「实测产出 > 0」筛选，按产出量排序取前 30
+
+feed	Barabama-freeclash	https://raw.githubusercontent.com/Barabama/FreeNodes/main/nodes/freeclashnode.txt
+feed	Mahdi0024	https://raw.githubusercontent.com/Mahdi0024/ProxyCollector/master/sub/proxies.txt
+feed	awesome-vpn	https://raw.githubusercontent.com/awesome-vpn/awesome-vpn/master/clash.yaml
+feed	barry-far	https://raw.githubusercontent.com/barry-far/V2ray-config/main/All_Configs_Sub.txt
+feed	ermaozi-clash	https://raw.githubusercontent.com/ermaozi/get_subscribe/main/subscribe/clash.yml
+feed	ermaozi-v2ray	https://raw.githubusercontent.com/ermaozi/get_subscribe/main/subscribe/v2ray.txt
+feed	freefq	https://raw.githubusercontent.com/freefq/free/master/v2
+feed	mahdibland-Eternity	https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/Eternity.txt
+feed	mahdibland-merge	https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/sub/sub_merge.txt
+feed	ripaojiedian	https://raw.githubusercontent.com/ripaojiedian/freenode/main/clash
+feed	shaoyouvip	https://raw.githubusercontent.com/shaoyouvip/free/refs/heads/main/all.yaml
+feed	snakem982	https://raw.githubusercontent.com/snakem982/proxypool/main/source/v2ray-2.txt
+feed	ss-collector	https://raw.githubusercontent.com/lagzian/SS-Collector/main/configs/subscription-all.b64
+feed	sunmiao-clash	https://raw.githubusercontent.com/sunmiao4458/free-proxy-airport/main/output/clash.yaml
+feed	tgparse-hy2	https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/python/hysteria2
+feed	tgparse-mixed	https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/mixed
+tg	AZARBAYJAB1	
+tg	Alfred_Config	
+tg	An0nymousTeam	
+tg	CUSTOMVPNSERVER	
+tg	Capital_NET	
+tg	DirectVPN	
+tg	EliV2ray	
+tg	Farah_VPN	
+tg	FreeV2rayCom	
+tg	FreeV2rays	
+tg	GozargahAzad	
+tg	GozargahVPN	
+tg	MTMVPN	
+tg	PROXY_MTM	
+tg	PrivateVPNs	
+tg	ServerNett	
+tg	ShadowProxy66	
+tg	ShadowsocksM	
+tg	Shh_Proxy	
+tg	V2cnf	
+tg	V2rayCollector	
+tg	V2rayNG3	
+tg	VlessConfig	
+tg	VmessProtocol	
+tg	aifenxiang2020	
+tg	aliyosgraphy	
+tg	allv2ray	
+tg	bpjzx2	
+tg	configV2rayForFree	
+tg	dailyv2ray	
+tg	freakConfig	
+tg	free4allVPN	
+tg	hope_net	
+tg	outline_vpn	
+tg	proxy_mtm	
+tg	rxv2ray	
+tg	v2rayNG_Matsuri	
+tg	v2ray_for_free	
+tg	v2ray_outlineir	
+tg	v2ray_share	
+tg	v2ray_swhil	
+tg	v2rayng_config	
+tg	vless_vmess	
+tg	vpn_ocean	
+tg	yaney_01	

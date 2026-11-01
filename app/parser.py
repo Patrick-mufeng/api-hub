@@ -36,6 +36,26 @@ def clean_port(v) -> int:
     return int(m.group(0)) if m else 0
 
 
+def safe_port(u) -> int:
+    """从 urlparse 结果安全取端口。
+
+    urlparse 遇到 "443、" 这类带非法字符的端口会抛 ValueError，
+    而公开频道里的畸形链接非常多——不能让一个坏链接中断整轮抓取。
+    """
+    try:
+        v = u.port
+    except (ValueError, TypeError):
+        # 退化为从 netloc 手动解析
+        netloc = getattr(u, "netloc", "") or ""
+        if "@" in netloc:
+            netloc = netloc.rsplit("@", 1)[1]
+        if netloc.startswith("["):           # IPv6
+            v = None
+        else:
+            v = netloc.rsplit(":", 1)[1] if ":" in netloc else None
+    return clean_port(v)
+
+
 def parse_uri(uri: str) -> dict | None:
     if uri.startswith("{"):
         try:
@@ -48,7 +68,7 @@ def parse_uri(uri: str) -> dict | None:
 
     if uri.startswith("vless://"):
         u = urllib.parse.urlparse(uri); q = _qs(uri); net = q.get("type", "tcp")
-        p = {"name": _frag(uri, "vless"), "type": "vless", "server": u.hostname, "port": u.port,
+        p = {"name": _frag(uri, "vless"), "type": "vless", "server": u.hostname, "port": safe_port(u),
              "uuid": urllib.parse.unquote(u.username or ""), "network": net, "udp": True,
              "tls": q.get("security") in ("tls", "reality", "xtls"),
              "servername": q.get("sni") or q.get("peer") or "",
@@ -87,7 +107,7 @@ def parse_uri(uri: str) -> dict | None:
     if uri.startswith("trojan://"):
         u = urllib.parse.urlparse(uri); q = _qs(uri); net = q.get("type", "tcp")
         p = {"name": _frag(uri, "trojan"), "type": "trojan", "server": u.hostname,
-             "port": u.port, "password": urllib.parse.unquote(u.username or ""), "udp": True,
+             "port": safe_port(u), "password": urllib.parse.unquote(u.username or ""), "udp": True,
              "network": net,
              "sni": q.get("sni") or q.get("peer") or "",
              "skip-cert-verify": q.get("allowInsecure") in ("1", "true"),
@@ -126,7 +146,7 @@ def parse_uri(uri: str) -> dict | None:
     if uri.startswith(("hysteria2://", "hy2://")):
         u = urllib.parse.urlparse(uri); q = _qs(uri)
         p = {"name": _frag(uri, "hy2"), "type": "hysteria2", "server": u.hostname,
-             "port": u.port, "password": urllib.parse.unquote(u.username or ""), "udp": True,
+             "port": safe_port(u), "password": urllib.parse.unquote(u.username or ""), "udp": True,
              "sni": q.get("sni") or "",
              "skip-cert-verify": q.get("insecure") in ("1", "true") or q.get("allowInsecure") in ("1", "true")}
         if q.get("obfs") == "salamander":
@@ -136,7 +156,7 @@ def parse_uri(uri: str) -> dict | None:
     if uri.startswith("tuic://"):
         u = urllib.parse.urlparse(uri); q = _qs(uri)
         p = {"name": _frag(uri, "tuic"), "type": "tuic", "server": u.hostname,
-             "port": u.port, "uuid": urllib.parse.unquote(u.username or ""),
+             "port": safe_port(u), "uuid": urllib.parse.unquote(u.username or ""),
              "password": urllib.parse.unquote(u.password or ""), "udp": True,
              "sni": q.get("sni") or "", "skip-cert-verify": True,
              "alpn": [x for x in (q.get("alpn") or "h3").split(",") if x] or ["h3"]}
