@@ -239,14 +239,14 @@
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-1);
-  padding: 16px 20px 17px;
+  padding: 19px 22px 20px;
   position: relative;
   overflow: hidden;
   transition: box-shadow .22s ease, transform .22s ease;
 }
 .kpiband .kpi:hover { box-shadow: var(--shadow-2); transform: translateY(-1px); }
-.kpi .k-lab { font-size: 12px; color: var(--ink-3); font-weight: 550; }
-.kpi .k-valrow { display: flex; align-items: baseline; gap: 9px; margin-top: 7px; }
+.kpi .k-lab { font-size: 12px; color: var(--ink-3); font-weight: 550; letter-spacing: .01em; }
+.kpi .k-valrow { display: flex; align-items: baseline; gap: 9px; margin-top: 10px; }
 .kpi .k-valrow .k-val { margin-top: 0; }
 .kpi .k-badge {
   font-size: 11px; font-weight: 650;
@@ -261,13 +261,13 @@
   font-size: 30px;
   font-weight: 700;
   letter-spacing: -.034em;
-  line-height: 1.1;
-  margin-top: 7px;
+  line-height: 1.15;
+  margin-top: 10px;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 .kpi .k-val .k-unit { font-size: 14px; color: var(--ink-4); letter-spacing: 0; margin-left: 3px; font-weight: 600; }
-.kpi .k-sub { font-size: 11px; color: var(--ink-4); margin-top: 5px; display: flex; align-items: center; gap: 6px; }
+.kpi .k-sub { font-size: 11px; color: var(--ink-4); margin-top: 8px; display: flex; align-items: center; gap: 6px; }
 .kpi .k-tick {
   position: absolute; top: 0; left: 20px;
   width: 24px; height: 3px;
