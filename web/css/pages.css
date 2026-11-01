@@ -775,3 +775,173 @@
   .vx-stat:nth-child(2) { border-right: 0; }
   .vx-stat:nth-child(1), .vx-stat:nth-child(2) { border-bottom: 1px solid var(--border); }
 }
+
+/* ============================================================
+   收藏库 v3：列表布局（替代卡片网格）
+   卡片并排时目标延迟挤成一团，列表按列对齐更易横向比较
+   ============================================================ */
+
+/* ---- 概况条：一行四段 ---- */
+.vl-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+}
+.vl-stat {
+  display: flex; align-items: baseline; gap: 9px;
+  padding: 13px 18px;
+  border-right: 1px solid var(--border);
+  min-width: 0;
+}
+.vl-stat:last-child { border-right: 0; }
+.vl-sk { font-size: 11.5px; color: var(--ink-4); white-space: nowrap; }
+.vl-sv {
+  font-family: var(--display); font-size: 20px; font-weight: 700;
+  letter-spacing: -.028em; color: var(--ink); line-height: 1;
+}
+.vl-stat.warn .vl-sv { color: var(--danger); }
+.vl-su { font-size: 11px; font-weight: 600; color: var(--ink-4); margin-left: 2px; }
+.vl-ss { font-size: 10.5px; color: var(--ink-4); white-space: nowrap; margin-left: auto; }
+
+/* ---- 风险条 ---- */
+.vl-risk {
+  display: flex; align-items: center; gap: 11px;
+  padding: 10px 15px;
+  background: var(--l-fail-bg);
+  border: 1px solid #F5D3D9;
+  border-radius: var(--r-md);
+}
+.vl-risk-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--danger); flex: none;
+  animation: vxPulse 2s ease-in-out infinite;
+}
+.vl-risk-tx { display: flex; align-items: baseline; gap: 8px; font-size: 12px; color: #8C3A48; }
+.vl-risk-tx b { font-weight: 650; }
+.vl-risk-tx span { color: #A55E6B; font-size: 11.5px; }
+
+/* ---- 工具栏 ---- */
+.vl-toolbar { display: flex; align-items: center; gap: 12px; }
+.vl-toolbar-l { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
+.vl-toolbar-l h3 {
+  margin: 0; font-size: 14px; font-weight: 680;
+  letter-spacing: -.018em; color: var(--ink); white-space: nowrap;
+}
+.vl-count { font-size: 11px; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+.vl-search { width: 240px; height: 34px; }
+
+/* ---- 列表容器 ---- */
+.vl-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+
+/* 列模板：名称自适应 + 协议 + N个目标 + 连通 + 连胜 + 入库 + 操作 */
+.vl-head, .vl-row {
+  display: grid;
+  /* 首列 1fr 两处必须完全一致，否则表头与行会错位 */
+  grid-template-columns: minmax(0, 1fr) 84px var(--tgt-cols, repeat(4, 96px)) 62px 62px 84px 176px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+}
+.vl-head {
+  height: 38px;
+  font-size: 11px; font-weight: 600; color: var(--ink-4);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  letter-spacing: .01em;
+  position: sticky; top: 0; z-index: 2;
+}
+.vl-head .vl-c-tgt {
+  display: flex; align-items: center; gap: 6px;
+  justify-content: flex-end; min-width: 0; overflow: hidden;
+}
+.vl-head .vl-c-conn, .vl-head .vl-c-streak { text-align: right; }
+.vl-head .vl-c-time { text-align: right; }
+.vl-head .vl-c-acts { text-align: right; }
+
+.vl-body { max-height: calc(100vh - 400px); overflow-y: auto; }
+.vl-body::-webkit-scrollbar { width: 8px; }
+.vl-body::-webkit-scrollbar-thumb {
+  background: #D8DEEA; border-radius: 8px;
+  border: 2px solid transparent; background-clip: content-box;
+}
+
+.vl-row {
+  height: 46px;
+  border-bottom: 1px solid var(--border);
+  transition: background .14s ease;
+}
+.vl-row:last-child { border-bottom: 0; }
+.vl-row:hover { background: var(--accent-soft); }
+.vl-row.risk { background: rgba(255, 248, 249, .7); }
+.vl-row.risk:hover { background: var(--l-fail-bg); }
+
+/* 名称列 */
+.vl-c-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vl-cc {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10px; font-weight: 650; color: var(--ink-3);
+  font-family: var(--mono); flex: none; min-width: 32px;
+}
+.vl-cc img { border-radius: 2px; display: block; }
+.vl-name { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.vl-badge {
+  flex: none; font-size: 9px; font-weight: 650;
+  padding: 1px 6px; border-radius: var(--r-pill);
+  white-space: nowrap;
+}
+.vl-badge.ok { background: var(--l-fast-bg); color: var(--l-fast); }
+.vl-badge.lock { background: rgba(109,91,208,.10); color: var(--accent); }
+
+/* 协议 */
+.vl-type {
+  font-family: var(--mono); font-size: 9.5px; font-weight: 650;
+  letter-spacing: .04em; text-transform: uppercase;
+  color: var(--ink-3); background: var(--surface-2);
+  padding: 1px 6px; border-radius: 4px;
+  display: inline-block;
+}
+
+/* 延迟单元格：右对齐等宽数字 */
+.vl-lat {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 22px; padding: 0 7px; border-radius: var(--r-pill);
+  font-family: var(--mono); font-size: 10.5px; font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  justify-self: end;
+}
+.vl-lat.ok { background: var(--l-fast-bg); color: var(--l-fast); }
+.vl-lat.slow { background: var(--l-mid-bg); color: var(--l-mid); }
+.vl-lat.fail { background: var(--l-fail-bg); color: var(--l-fail); padding: 0 9px; }
+.vl-lat.na { background: transparent; color: var(--ink-4); }
+
+/* 连通 / 连胜 */
+.vl-c-conn, .vl-c-streak { text-align: right; font-size: 11.5px; color: var(--ink-3); }
+.vl-c-conn b, .vl-c-streak b {
+  font-family: var(--mono); font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.vl-c-conn b.all { color: var(--l-fast); }
+.vl-c-streak b.bad { color: var(--danger); }
+
+/* 入库时间 */
+.vl-c-time { text-align: right; font-size: 10.5px; color: var(--ink-4); white-space: nowrap; }
+
+/* 操作 */
+.vl-c-acts { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
+.vl-c-acts .btn { height: 25px; padding: 0 9px; font-size: 10.5px; }
+
+@media (max-width: 1500px) {
+  .vl-head, .vl-row {
+    grid-template-columns: minmax(180px, 1fr) 72px var(--tgt-cols, repeat(4, 82px)) 56px 56px 72px 158px;
+    gap: 8px; padding: 0 12px;
+  }
+  .vl-c-acts .btn { padding: 0 7px; }
+}
