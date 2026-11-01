@@ -34,7 +34,7 @@
 .brand-mark svg {
   width: 100%; height: 100%;
   display: block;
-  shape-rendering: crispEdges;
+  shape-rendering: geometricPrecision;
   filter: drop-shadow(0 3px 8px rgba(109, 91, 208, .38));
   transition: transform .3s cubic-bezier(.34,1.56,.64,1);
 }

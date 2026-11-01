@@ -2,32 +2,22 @@
 import { $, api, el, fmtDur } from './core.js';
 import { toast } from './ui.js';
 
-// 像素风地球 logo（16×16 网格，crispEdges 保证像素锐利）
-const LOGO_SVG = `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-  <defs><linearGradient id="globeG" x1="0" y1="0" x2="1" y2="1">
+// 汇流分流 logo：采集汇流入枢纽，双订阅分流输出（紫=实时、橙=收藏）
+const LOGO_SVG = `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+  <defs><linearGradient id="logoG" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0%" stop-color="#8B7BE8"/><stop offset="100%" stop-color="#5A48BC"/>
   </linearGradient></defs>
-  <g fill="url(#globeG)">
-    <rect x="5" y="0" width="6" height="1"/><rect x="3" y="1" width="10" height="1"/>
-    <rect x="2" y="2" width="12" height="1"/><rect x="1" y="3" width="14" height="10"/>
-    <rect x="2" y="13" width="12" height="1"/><rect x="3" y="14" width="10" height="1"/>
-    <rect x="5" y="15" width="6" height="1"/>
+  <g stroke="#C9BFF5" stroke-width="2.2" stroke-linecap="round">
+    <path d="M4.5 7L16.5 16M4.5 16H16.5M4.5 25L16.5 16"/>
   </g>
-  <g fill="#FFFFFF" opacity=".92">
-    <rect x="4" y="3" width="2" height="2"/><rect x="6" y="4" width="1" height="2"/>
-    <rect x="3" y="5" width="2" height="1"/><rect x="9" y="3" width="3" height="1"/>
-    <rect x="11" y="4" width="1" height="2"/><rect x="10" y="5" width="2" height="1"/>
-    <rect x="4" y="8" width="2" height="3"/><rect x="3" y="9" width="1" height="2"/>
-    <rect x="9" y="7" width="2" height="2"/><rect x="10" y="9" width="2" height="2"/>
-    <rect x="8" y="11" width="2" height="1"/>
+  <g fill="#B7A8F2">
+    <circle cx="3.7" cy="7" r="2"/><circle cx="3.7" cy="16" r="2"/><circle cx="3.7" cy="25" r="2"/>
   </g>
-  <g fill="#FFFFFF" opacity=".34">
-    <rect x="3" y="3" width="1" height="1"/><rect x="4" y="2" width="2" height="1"/>
-  </g>
-  <g fill="#4E3DA8" opacity=".42">
-    <rect x="7" y="1" width="1" height="1"/><rect x="7" y="14" width="1" height="1"/>
-    <rect x="1" y="7" width="1" height="2"/><rect x="14" y="7" width="1" height="2"/>
-  </g>
+  <circle cx="16.5" cy="16" r="4.2" fill="url(#logoG)"/>
+  <path d="M20.9 14.4L27.3 11" stroke="#6D5BD0" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M20.9 17.6L27.3 21" stroke="#F5A93E" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="28.7" cy="10.3" r="2" fill="#6D5BD0"/>
+  <circle cx="28.7" cy="21.7" r="2" fill="#F5A93E"/>
 </svg>`;
 
 
