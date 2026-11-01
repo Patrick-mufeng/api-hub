@@ -5,6 +5,7 @@ import { enter } from '../motion.js';
 import { onTick } from '../shell.js';
 
 export const title = '收藏库';
+export const fill = true;   // 整页铺满，列表自适应高度
 
 export async function render(host, ctx) {
   await refresh(host);
@@ -47,15 +48,41 @@ async function refresh(wrap) {
   wrap.dataset.sort = prevSort;
 
   /* ---------------- 概况条 ---------------- */
+  // 风险信息不再单占一行横条，直接并入「风险节点」这一段：
+  // 点它即跳转并高亮首个风险行，省下 60px 垂直空间给列表。
+  const riskStat = el('div', {
+    class: 'vl-stat' + (risky.length ? ' warn clickable' : ''),
+    title: risky.length ? '点击定位首个风险节点' : '',
+    onclick: () => {
+      if (!risky.length) return;
+      // 若风险节点不在当前页，先翻到它所在的页
+      const sorted = riskTargetIndex();
+      if (sorted != null) {
+        const p = Math.floor(sorted / pageSize) + 1;
+        if (p !== page) { page = p; paint(); }
+      }
+      requestAnimationFrame(() => {
+        const first = wrap.querySelector('.vl-row.risk');
+        if (first) {
+          first.classList.add('flash');
+          first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => first.classList.remove('flash'), 1600);
+        }
+      });
+    },
+  },
+    el('span', { class: 'vl-sk' }, '风险节点'),
+    el('span', { class: 'vl-sv num' }, String(risky.length)),
+    el('span', { class: 'vl-ss' }, risky.length
+      ? '连败中 · 再 ' + outN + ' 轮移出'
+      : '全部健康'));
+
   wrap.append(el('div', { class: 'vl-stats anim-in' },
     el('div', { class: 'vl-stat' },
       el('span', { class: 'vl-sk' }, '收藏节点'),
       el('span', { class: 'vl-sv num' }, String(nodes.length)),
       el('span', { class: 'vl-ss' }, '锁定 ' + locked)),
-    el('div', { class: 'vl-stat' + (risky.length ? ' warn' : '') },
-      el('span', { class: 'vl-sk' }, '风险节点'),
-      el('span', { class: 'vl-sv num' }, String(risky.length)),
-      el('span', { class: 'vl-ss' }, risky.length ? '连败中' : '全部健康')),
+    riskStat,
     el('div', { class: 'vl-stat' },
       el('span', { class: 'vl-sk' }, '平均延迟'),
       el('span', { class: 'vl-sv num' }, avgLat ? String(avgLat) : '—',
@@ -66,21 +93,21 @@ async function refresh(wrap) {
       el('span', { class: 'vl-sv num' }, String(targets.length)),
       el('span', { class: 'vl-ss' }, '启用中'))));
 
-  /* ---------------- 风险提示 ---------------- */
-  if (risky.length) {
-    wrap.append(el('div', { class: 'vl-risk anim-in' },
-      el('span', { class: 'vl-risk-dot' }),
-      el('span', { class: 'vl-risk-tx' },
-        el('b', {}, risky.length + ' 个节点在连败'),
-        el('span', {}, '再连续失败 ' + outN + ' 轮将被移出收藏')),
-      el('span', { class: 'spacer' }),
-      el('button', {
-        class: 'btn sm',
-        onclick: () => {
-          const first = wrap.querySelector('.vl-row.risk');
-          if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        },
-      }, '定位首个风险节点')));
+  // 风险节点在「当前排序 + 搜索」结果里的下标，用于跨页定位
+  function riskTargetIndex() {
+    let list = nodes.slice();
+    if (query) {
+      list = list.filter(n =>
+        (n.name || '').toLowerCase().includes(query) ||
+        (n.cc || '').toLowerCase().includes(query) ||
+        (n.type || '').toLowerCase().includes(query));
+    }
+    const health = (n) => (n.pass_streak || 0) * 2 - (n.fail_streak || 0) * 3;
+    if (curSort === 'health') list.sort((a, b) => health(b) - health(a));
+    else if (curSort === 'streak') list.sort((a, b) => (b.pass_streak || 0) - (a.pass_streak || 0));
+    else if (curSort === 'since') list.sort((a, b) => (b.fav_since || 0) - (a.fav_since || 0));
+    else list.sort((a, b) => (a.best_latency || 9e9) - (b.best_latency || 9e9));
+    return list.findIndex(n => n.fail_streak > 0);
   }
 
   /* ---------------- 工具栏 ---------------- */
@@ -89,6 +116,21 @@ async function refresh(wrap) {
     ['health', '健康度'], ['best', '延迟'], ['streak', '连胜'], ['since', '入库时间'],
   ];
   let curSort = prevSort;
+  let page = 1;
+  let pageSize = 12;
+
+  // 按可视高度算每页条数：1920×1080 下让表格刚好铺满，不留大段空白
+  function calcPageSize() {
+    const ROW = 46;          // 行高
+    const HEAD = 40;         // 表头
+    const FOOT = 56;         // 翻页条
+    const avail = window.innerHeight;
+    const pageTop = 116;     // 顶栏以下
+    const statsH = 50, gaps = 24, toolbarH = 42;
+    const bodyRoom = avail - pageTop - statsH - gaps - toolbarH - HEAD - FOOT - 20;
+    return Math.max(5, Math.floor(bodyRoom / ROW));
+  }
+
   SORTS.forEach(([k, label]) => {
     segWrap.append(el('button', {
       class: k === curSort ? 'on' : '',
@@ -132,7 +174,8 @@ async function refresh(wrap) {
     el('span', { class: 'vl-c-time' }, '入库'),
     el('span', { class: 'vl-c-acts' }, '操作'));
   const body = el('div', { class: 'vl-body' });
-  card.append(head, body);
+  const foot = el('div', { class: 'vl-foot' });
+  card.append(head, body, foot);
   wrap.append(card);
 
   // 列宽变量：目标数变化时同步表头与行
@@ -154,6 +197,7 @@ async function refresh(wrap) {
 
     countEl.textContent = list.length + ' 个' + (query ? ' / 共 ' + nodes.length : '');
     body.innerHTML = '';
+    foot.innerHTML = '';
 
     if (!list.length) {
       body.append(el('div', { class: 'empty' },
@@ -164,11 +208,49 @@ async function refresh(wrap) {
           : '节点连续 ' + inN + ' 轮全部目标连通后会自动进入收藏')));
       return;
     }
+
+    // 分页：页大小按可视高度动态算，保证一屏刚好铺满不留大片空白
+    const total = list.length;
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    if (page > pages) page = pages;
+    const start = (page - 1) * pageSize;
+    const slice = list.slice(start, start + pageSize);
+
     const frag = document.createDocumentFragment();
-    for (const n of list) frag.append(row(n, targets, outN));
+    for (const n of slice) frag.append(row(n, targets, outN));
     body.append(frag);
+
+    // 底部翻页条
+    foot.append(
+      el('span', { class: 'vl-foot-info' },
+        '第 ' + (start + 1) + '–' + (start + slice.length) + ' 条，共 ' + total + ' 条'),
+      el('span', { class: 'spacer' }),
+      el('button', {
+        class: 'btn sm', disabled: page <= 1,
+        onclick: () => { page = Math.max(1, page - 1); paint(); },
+      }, '上一页'),
+      el('span', { class: 'vl-page' }, page + ' / ' + pages),
+      el('button', {
+        class: 'btn sm', disabled: page >= pages,
+        onclick: () => { page = Math.min(pages, page + 1); paint(); },
+      }, '下一页'));
   }
+
+  // 首屏前先按可用高度估算每页条数
+  pageSize = calcPageSize();
   paint();
+
+  // 视口变化时重算每页条数并回到第 1 页
+  const onResize = () => {
+    const next = calcPageSize();
+    if (next !== pageSize) { pageSize = next; page = 1; paint(); }
+  };
+  window.addEventListener('resize', onResize);
+  // 页面切换时移除监听，避免堆积
+  if (typeof onTick === 'function') { /* 轮询不动分页 */ }
+  const cleanupResize = () => window.removeEventListener('resize', onResize);
+  if (wrap._cleanup) wrap._cleanup.push(cleanupResize);
+  else wrap._cleanup = [cleanupResize];
 }
 
 /* ---------------- 列表行 ---------------- */
