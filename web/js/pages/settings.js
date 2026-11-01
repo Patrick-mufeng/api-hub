@@ -1,5 +1,5 @@
 // ============ 设置：参数 / 目标网站 / 来源 / 订阅 / 告警 / 数据 ============
-import { api, el } from '../core.js';
+import { api, el, targetIcon } from '../core.js';
 import { confirmDlg, copyBox, toast } from '../ui.js';
 import { enter } from '../motion.js';
 import { select } from '../select.js';
@@ -200,51 +200,179 @@ export async function render(host, ctx) {
   // ---------- 动态管理卡片 ----------
   function targetsCard(targets) {
     const body = el('div', { class: 'card-body' });
+    let nameInp, urlInp, pickSel, previewBox;
+
+    // 常用站点库：点选即填入名称与 URL，省去手打
+    const PRESETS = [
+      // 测速 / 基础连通（推荐）
+      { g: '测速与基础连通', items: [
+        ['Google',   'https://www.google.com/generate_204'],
+        ['YouTube',  'https://www.youtube.com/generate_204'],
+        ['ChatGPT',  'https://chat.openai.com/cdn-cgi/trace'],
+        ['GitHub',   'https://github.com/generate_204'],
+        ['Cloudflare','https://www.cloudflare.com/cdn-cgi/trace'],
+        ['1.1.1.1',  'https://1.1.1.1/cdn-cgi/trace'],
+        ['Bing',     'https://www.bing.com/generate_204'],
+        ['Wikipedia','https://www.wikipedia.org/'],
+      ]},
+      // 国外社交与流媒体
+      { g: '国外社交 / 流媒体', items: [
+        ['X / Twitter', 'https://x.com/'],
+        ['Facebook',    'https://www.facebook.com/'],
+        ['Instagram',   'https://www.instagram.com/'],
+        ['Telegram',    'https://telegram.org/'],
+        ['Reddit',      'https://www.reddit.com/'],
+        ['Discord',     'https://discord.com/'],
+        ['Netflix',     'https://www.netflix.com/'],
+        ['Spotify',     'https://www.spotify.com/'],
+        ['Twitch',      'https://www.twitch.tv/'],
+        ['Pinterest',   'https://www.pinterest.com/'],
+      ]},
+      // AI 服务
+      { g: 'AI 服务', items: [
+        ['Claude',      'https://claude.ai/'],
+        ['Gemini',      'https://gemini.google.com/'],
+        ['Copilot',     'https://copilot.microsoft.com/'],
+        ['Perplexity',  'https://www.perplexity.ai/'],
+      ]},
+      // 开发与云
+      { g: '开发 / 云服务', items: [
+        ['GitLab',       'https://gitlab.com/'],
+        ['StackOverflow','https://stackoverflow.com/'],
+        ['npm',          'https://registry.npmjs.org/'],
+        ['Docker Hub',   'https://hub.docker.com/'],
+        ['AWS',          'https://aws.amazon.com/'],
+        ['Apple',        'https://www.apple.com/'],
+        ['Microsoft',    'https://www.microsoft.com/'],
+        ['Steam',        'https://store.steampowered.com/'],
+      ]},
+      // 国内站点（作对照目标）
+      { g: '国内站点（对照）', items: [
+        ['百度',     'https://www.baidu.com/'],
+        ['哔哩哔哩', 'https://www.bilibili.com/'],
+        ['知乎',     'https://www.zhihu.com/'],
+        ['淘宝',     'https://www.taobao.com/'],
+        ['京东',     'https://www.jd.com/'],
+        ['腾讯',     'https://www.tencent.com/'],
+        ['阿里云',   'https://www.aliyun.com/'],
+        ['微博',     'https://weibo.com/'],
+        ['小红书',   'https://www.xiaohongshu.com/'],
+        ['抖音',     'https://www.douyin.com/'],
+      ]},
+    ];
+
     const redraw = () => {
       body.innerHTML = '';
-      for (const t of targets) {
-        body.append(el('div', { class: 'tgt-row' },
-          el('label', { class: 'switch' },
-            el('input', {
-              type: 'checkbox', checked: !!t.enabled,
-              onchange: async (e) => {
-                await api(`/api/targets/${t.id}`, { method: 'PATCH', body: { enabled: e.target.checked ? 1 : 0 } });
-                t.enabled = e.target.checked ? 1 : 0;
+
+      // ---- 已配置的目标 ----
+      if (targets.length) {
+        const listBox = el('div', { class: 'tgt-list' });
+        for (const t of targets) {
+          listBox.append(el('div', { class: 'tgt-row' },
+            el('label', { class: 'switch' },
+              el('input', {
+                type: 'checkbox', checked: !!t.enabled,
+                onchange: async (e) => {
+                  await api(`/api/targets/${t.id}`, { method: 'PATCH', body: { enabled: e.target.checked ? 1 : 0 } });
+                  t.enabled = e.target.checked ? 1 : 0;
+                },
+              }), el('i')),
+            targetIcon(t.url, 20),
+            el('div', { class: 'tgt-main' },
+              el('div', { class: 'src-name' }, t.name,
+                el('span', { class: 'xsmall faint mono', style: { marginLeft: '6px' } }, `${t.timeout_s}s`)),
+              el('div', { class: 'tgt-url' }, t.url)),
+            el('button', {
+              class: 'btn ghost sm danger',
+              onclick: async () => {
+                if (!(await confirmDlg('删除目标', `删除「${t.name}」？历史测试明细保留。`, '删除'))) return;
+                await api(`/api/targets/${t.id}`, { method: 'DELETE' });
+                targets.splice(targets.indexOf(t), 1); redraw();
               },
-            }), el('i')),
-          el('div', {},
-            el('div', { class: 'src-name' }, t.name, el('span', { class: 'xsmall faint mono', style: { marginLeft: '6px' } }, `${t.timeout_s}s`)),
-            el('div', { class: 'tgt-url' }, t.url)),
-          el('button', {
-            class: 'btn ghost sm danger',
-            onclick: async () => {
-              if (!(await confirmDlg('删除目标', `删除「${t.name}」？历史测试明细保留。`, '删除'))) return;
-              await api(`/api/targets/${t.id}`, { method: 'DELETE' });
-              targets.splice(targets.indexOf(t), 1); redraw();
-            },
-          }, '删除')));
+            }, '删除')));
+        }
+        body.append(listBox);
+      } else {
+        body.append(el('div', { class: 'empty', style: { padding: '26px 16px' } },
+          el('div', { class: 'e-title' }, '还没有目标站点'),
+          el('div', { class: 'e-hint' }, '从下方常用站点里挑一个，或手动填写')));
       }
-      body.append(el('div', { class: 'form-row3', style: { paddingTop: '10px' } },
-        nameInp = el('input', { class: 'input', placeholder: '名称，如 OpenAI' }),
-        urlInp = el('input', { class: 'input mono', placeholder: 'https://…' }),
-        el('button', {
-          class: 'btn primary',
-          onclick: async () => {
-            try {
-              await api('/api/targets', { method: 'POST', body: { name: nameInp.value, url: urlInp.value } });
-              toast('已添加，下一轮生效', 'ok');
-              const fresh = await api('/api/targets');
-              targets.length = 0; targets.push(...fresh.targets); redraw();
-              nameInp.value = urlInp.value = '';
-            } catch (e) { toast(e.message, 'err'); }
+
+      // ---- 添加区 ----
+      const addBox = el('div', { class: 'tgt-add' });
+
+      // 常用站点下拉（分组）
+      // 选项文字带上前缀分组名，下拉里一眼能看出类别
+      pickSel = select(
+        PRESETS.flatMap(g =>
+          g.items.map(([n, u]) => [
+            u,
+            `${n}  ·  ${u.replace(/^https?:\/\//, '').replace(/\/$/, '')}`,
+          ])
+        ),
+        {
+          value: '',
+          placeholder: '从常用站点选择…',
+          full: true,
+          onChange: (v) => {
+            if (!v) return;
+            const hit = PRESETS.flatMap(g => g.items).find(([, u]) => u === v);
+            if (hit) { nameInp.value = hit[0]; urlInp.value = hit[1]; }
+            updatePreview();
+            pickSel.setValue('');
           },
-        }, '添加')));
+        }
+      );
+
+      nameInp = el('input', { class: 'input', placeholder: '名称，如 OpenAI',
+        oninput: () => updatePreview() });
+      urlInp = el('input', { class: 'input mono', placeholder: 'https://…',
+        oninput: () => updatePreview() });
+
+      // 预览：实时显示将要使用的图标
+      previewBox = el('div', { class: 'tgt-preview' });
+      const updatePreview = () => {
+        previewBox.innerHTML = '';
+        const u = urlInp.value.trim();
+        if (!u) { previewBox.append(el('span', { class: 'xsmall faint' }, '填入 URL 后这里会显示图标')); return; }
+        previewBox.append(targetIcon(u, 26),
+          el('span', { class: 'mono xsmall' }, u),
+          el('span', { class: 'spacer' }),
+          el('button', {
+            class: 'btn primary sm',
+            onclick: () => addTarget(),
+          }, '添加'));
+      };
+      updatePreview();
+
+      addBox.append(
+        el('div', { class: 'form-row', style: { marginTop: '4px' } },
+          el('label', { class: 'field' },
+            el('span', { class: 'lab' }, '常用站点'), pickSel)),
+        el('div', { class: 'form-row' },
+          el('label', { class: 'field' }, el('span', { class: 'lab' }, '名称'), nameInp),
+          el('label', { class: 'field' }, el('span', { class: 'lab' }, 'URL'), urlInp)),
+        previewBox);
+      body.append(addBox);
+
+      async function addTarget() {
+        const name = nameInp.value.trim() || '未命名目标';
+        const url = urlInp.value.trim();
+        if (!url) { toast('请填写 URL', 'warn'); return; }
+        try {
+          await api('/api/targets', { method: 'POST', body: { name, url } });
+          toast('已添加，下一轮生效', 'ok');
+          const fresh = await api('/api/targets');
+          targets.length = 0; targets.push(...fresh.targets); redraw();
+        } catch (e) { toast(e.message, 'err'); }
+      }
     };
-    let nameInp, urlInp;
+
     redraw();
     return card('目标网站', el('div', {},
       el('div', { class: 'card-body', style: { paddingBottom: '10px' } },
-        el('div', { class: 'xsmall faint', style: { marginBottom: '6px' } }, '每个节点对每个启用的目标实测连通与延迟；列在节点池与主页')),
+        el('div', { class: 'xsmall faint', style: { marginBottom: '6px' } },
+          '每个节点对每个启用的目标实测连通与延迟；列在节点池与主页')),
       body));
   }
 
