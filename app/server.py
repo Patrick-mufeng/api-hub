@@ -18,11 +18,18 @@ app = FastAPI(title="subhub v3", docs_url=None, redoc_url=None)
 
 @app.middleware("http")
 async def no_cache_static(request: Request, call_next):
-    """开发期静态资源总是重新验证，避免改了 js/css 浏览器还吃旧缓存"""
+    """静态资源强制不缓存。
+
+    之前只设 no-cache，浏览器仍可能用本地副本（缺 ETag/Last-Modified 时
+    重新验证会退化成直接用缓存），表现为改了 css/js 但页面没变化。
+    这里同时禁掉强缓存与中间缓存，并显式声明 must-revalidate。
+    """
     resp = await call_next(request)
     p = request.url.path
-    if p.startswith(("/js/", "/css/", "/demos/")) or p == "/" or p.endswith(".html"):
-        resp.headers["Cache-Control"] = "no-cache"
+    if p.startswith(("/js/", "/css/", "/assets/")) or p == "/" or p.endswith(".html"):
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        resp.headers["Pragma"] = "no-cache"
+        resp.headers["Expires"] = "0"
     return resp
 
 
