@@ -40,7 +40,11 @@ export async function render(host, ctx) {
   function sel(key, opts) {
     const s = el('select', {
       class: 'select',
-      onchange: () => { filters[key] = s.value; beforeId = 0; all = []; load(); },
+      onchange: () => {
+        filters[key] = s.value;
+        s.classList.toggle('is-active', !!s.value);
+        beforeId = 0; all = []; load();
+      },
     }, ...opts.map(([v, t]) => el('option', { value: v }, t)));
     return s;
   }

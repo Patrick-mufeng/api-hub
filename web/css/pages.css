@@ -77,8 +77,8 @@
 @media (max-width: 1024px) {
   .set-grid > .card, .set-grid > .card.wide, .set-grid > .card.half { grid-column: span 12; }
 }
-.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
-.form-row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 11px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; align-items: center; }
+.form-row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 11px; align-items: center; }
 
 .src-row {
   display: flex; align-items: center; gap: 11px;

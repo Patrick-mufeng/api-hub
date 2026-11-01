@@ -54,7 +54,7 @@
 @keyframes rot { to { transform: rotate(360deg); } }
 
 /* -------- 表单 -------- */
-.input, .select, textarea.input {
+.input, textarea.input {
   font: inherit; font-size: 12.5px;
   padding: 8px 12px;
   color: var(--ink);
@@ -63,12 +63,65 @@
   border-radius: var(--r-sm);
   transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
 }
-.input:hover, .select:hover { background: var(--surface-3); }
-.input:focus, .select:focus, textarea.input:focus {
+.input:hover { background: var(--surface-3); }
+.input:focus, textarea.input:focus {
   outline: none;
   background: var(--surface);
   border-color: var(--accent-border);
   box-shadow: 0 0 0 3px rgba(109, 91, 208, .12);
+}
+
+/* ---- 下拉菜单：清除原生外观，自绘 V 形箭头 ---- */
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  padding: 8px 32px 8px 12px;
+  color: var(--ink-2);
+  background-color: var(--surface-2);
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238B92A6' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  min-width: 108px;
+  height: 34px;
+  line-height: 1.2;
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, color .18s ease;
+}
+.select:hover {
+  background-color: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+.select:focus {
+  outline: none;
+  background-color: var(--surface);
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 3px rgba(109, 91, 208, .12);
+  color: var(--ink);
+}
+/* 有选中值时高亮，便于区分「已筛选」与「全部」 */
+.select.is-active {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+.select.is-active {
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236D5BD0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+.select::-ms-expand { display: none; }
+
+/* 下拉选项（Chromium 支持有限，但尽量统一） */
+.select option {
+  background: var(--surface);
+  color: var(--ink);
+  padding: 8px;
+  font-size: 13px;
 }
 .input.mono { font-family: var(--mono); }
 textarea.input { resize: vertical; min-height: 64px; }
@@ -291,3 +344,13 @@ label.field .lab { display: block; font-size: 12px; font-weight: 600; color: var
 .ev-type { flex: none; width: 56px; }
 .ev-msg { flex: 1; min-width: 0; }
 .ev-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; align-self: center; }
+
+/* ---- 布局中的 select：跟随容器宽度 ---- */
+.form-row .select,
+.form-row3 .select,
+.field .select,
+label.field .select {
+  width: 100%;
+  min-width: 0;
+}
+.toolbar .select { flex: 0 0 auto; }

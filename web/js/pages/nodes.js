@@ -35,8 +35,13 @@ export async function render(host, ctx) {
     toolbar.innerHTML = '';
     const sel = (key, opts, label) => {
       const s = el('select', {
-        class: 'select',
-        onchange: (e) => { filters[key] = e.target.value; load(); },
+        // 已选非「全部」时高亮，一眼看出当前生效的筛选条件
+        class: 'select' + (filters[key] ? ' is-active' : ''),
+        onchange: (e) => {
+          filters[key] = e.target.value;
+          e.target.classList.toggle('is-active', !!e.target.value);
+          load();
+        },
       }, el('option', { value: '' }, label),
         ...opts.map(([v, t]) => el('option', { value: v, selected: filters[key] === v }, t)));
       s.value = filters[key] || '';
