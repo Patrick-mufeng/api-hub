@@ -993,3 +993,60 @@
 }
 .page.is-fill .page-inner { gap: 14px; }
 .page.is-fill .page-inner > .vl-card { margin-top: 0; }
+
+/* ============================================================
+   新增：节点趋势图 / 导入抽屉 / 重复检测 / 订阅块
+   ============================================================ */
+
+/* ---- 节点历史趋势 ---- */
+.trend-wrap {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 8px 6px 4px;
+}
+.trend-svg { width: 100%; height: auto; display: block; }
+.trend-svg .axis-txt {
+  font-family: var(--mono); font-size: 8px;
+  fill: var(--ink-4);
+}
+.trend-legend {
+  display: flex; align-items: center; gap: 14px;
+  margin-top: 8px; font-size: 10.5px; color: var(--ink-4);
+}
+.trend-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.trend-legend .tl-line {
+  width: 14px; height: 2px; border-radius: 2px;
+  background: var(--accent); display: inline-block;
+}
+.trend-legend .tl-bar {
+  width: 8px; height: 10px; border-radius: 2px;
+  background: var(--l-fast); opacity: .3; display: inline-block;
+}
+
+/* ---- 重复节点列表 ---- */
+.dup-list { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow-y: auto; }
+.dup-row {
+  display: flex; align-items: center; gap: 9px;
+  padding: 7px 10px; border-radius: var(--r-sm);
+  background: var(--surface-2); font-size: 11.5px;
+}
+.dup-k { font-size: 11px; color: var(--ink-2); font-weight: 600; }
+.dup-n { font-size: 10.5px; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+
+/* ---- 订阅块（多格式） ---- */
+.sub2-block {
+  padding-bottom: 16px; margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.sub2-block:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+.sub2-head {
+  display: flex; align-items: baseline; gap: 9px; margin-bottom: 9px;
+}
+.sub2-name { font-size: 13px; font-weight: 650; color: var(--ink); }
+.sub2-desc { font-size: 11px; color: var(--ink-4); }
+.sub2-foot {
+  display: flex; align-items: center; gap: 10px;
+  margin-top: 12px; padding-top: 11px;
+  border-top: 1px dashed var(--border);
+}

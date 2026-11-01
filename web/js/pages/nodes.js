@@ -56,8 +56,123 @@ export async function render(host, ctx) {
       el('span', { class: 'sep' }),
       el('span', { class: 'small faint' }, `${(d.nodes || []).length.toLocaleString()} 个节点`),
       el('span', { class: 'spacer' }),
+      importBtn(),
+      dupBtn(),
       batchBtn(),
     );
+  }
+
+  // ---- 手动导入：粘贴分享链接 / 订阅 / Clash YAML ----
+  function importBtn() {
+    return el('button', {
+      class: 'btn sm', title: '手动粘贴节点链接或订阅内容',
+      onclick: () => {
+        drawer('手动导入节点', (body) => {
+          const ta = el('textarea', {
+            class: 'input mono', rows: '10',
+            placeholder: [
+              '支持以下任意一种：',
+              '  · 分享链接（一行一个）：vmess:// vless:// trojan:// ss:// hy2:// tuic://',
+              '  · base64 编码的订阅内容（直接整段粘贴）',
+              '  · Clash / mihomo YAML（含 proxies 段）',
+              '  · 单个 proxy 的 JSON',
+            ].join('\n'),
+            style: { width: '100%', minHeight: '180px', resize: 'vertical', fontFamily: 'var(--mono)', fontSize: '11.5px' },
+          });
+          const result = el('div', { class: 'small', style: { marginTop: '10px', minHeight: '20px' } });
+          const btn = el('button', {
+            class: 'btn primary',
+            onclick: async () => {
+              const text = ta.value.trim();
+              if (!text) { toast('请先粘贴内容', 'warn'); return; }
+              btn.disabled = true;
+              btn.textContent = '导入中…';
+              try {
+                const r = await api('/api/nodes/import', { method: 'POST', body: { text } });
+                result.innerHTML = '';
+                result.append(
+                  el('span', { class: 'badge b-green' }, '新增 ' + r.added),
+                  ' ',
+                  el('span', { class: 'badge b-blue' }, '重复 ' + r.dup),
+                  ' ',
+                  r.bad ? el('span', { class: 'badge b-red' }, '无效 ' + r.bad) : null);
+                toast(r.msg, r.added ? 'ok' : 'warn');
+                if (r.added) { ta.value = ''; setTimeout(() => load(), 400); }
+              } catch (e) {
+                toast(e.message, 'err');
+              } finally {
+                btn.disabled = false;
+                btn.textContent = '导入';
+              }
+            },
+          }, '导入');
+          body.append(
+            el('div', { class: 'drawer-sec' },
+              el('h4', {}, '粘贴内容'),
+              ta,
+              el('div', { class: 'xsmall faint', style: { marginTop: '6px' } },
+                '同一节点会被自动去重（按协议 + 服务器 + 端口 + 凭据指纹），不会重复入库'),
+              result),
+            el('div', { class: 'drawer-sec' },
+              el('div', { style: { display: 'flex', gap: '8px' } },
+                btn,
+                el('button', { class: 'btn', onclick: () => { ta.value = ''; result.innerHTML = ''; } }, '清空'))));
+        });
+      },
+    }, '导入');
+  }
+
+  // ---- 重复节点检测 ----
+  function dupBtn() {
+    return el('button', {
+      class: 'btn sm', title: '检测同源节点（相同服务器 + 端口 + 协议）',
+      onclick: async () => {
+        const r = await api('/api/nodes/dups').catch(() => null);
+        if (!r) return;
+        drawer('重复节点检测', (body) => {
+          if (!r.groups.length) {
+            body.append(el('div', { class: 'empty' },
+              el('div', { class: 'e-title' }, '没有重复节点'),
+              el('div', { class: 'e-hint' }, '池子里每个服务器的每个端口只有一条记录')));
+            return;
+          }
+          const list = el('div', { class: 'dup-list' });
+          r.groups.slice(0, 60).forEach(g => {
+            list.append(el('div', { class: 'dup-row' },
+              el('span', { class: 'dup-k mono' }, g.server + ':' + g.port),
+              el('span', { class: 'badge b-blue' }, g.type),
+              el('span', { class: 'dup-n' }, g.n + ' 个'),
+              el('span', { class: 'spacer' }),
+              el('span', { class: 'xsmall faint trunc', style: { maxWidth: '220px' }, title: g.names }, g.names)));
+          });
+          body.append(
+            el('div', { class: 'drawer-sec' },
+              el('h4', {}, '同源节点 ' + r.groups.length + ' 组'),
+              el('p', { class: 'small', style: { color: 'var(--ink-3)', margin: '0 0 10px' } },
+                '这些节点指向同一台服务器的同一端口，实测结果必然相同。清理后可节省测试轮次。'),
+              el('div', { style: { display: 'flex', gap: '8px', marginBottom: '12px' } },
+                el('button', {
+                  class: 'btn sm primary',
+                  onclick: async (e) => {
+                    e.target.disabled = true;
+                    const rr = await api('/api/nodes/dups/prune', { method: 'POST', body: { keep: 'best' } });
+                    toast(rr.msg, 'ok');
+                    setTimeout(() => { document.querySelector('.drawer-mask')?.click(); load(); }, 700);
+                  },
+                }, '保留延迟最佳，清理其余'),
+                el('button', {
+                  class: 'btn sm',
+                  onclick: async (e) => {
+                    e.target.disabled = true;
+                    const rr = await api('/api/nodes/dups/prune', { method: 'POST', body: { keep: 'oldest' } });
+                    toast(rr.msg, 'ok');
+                    setTimeout(() => { document.querySelector('.drawer-mask')?.click(); load(); }, 700);
+                  },
+                }, '保留最早入库')),
+              list));
+        });
+      },
+    }, '查重');
   }
 
   function batchBtn() {
@@ -193,10 +308,83 @@ export async function render(host, ctx) {
     }).catch(() => { testing.delete(row.id); vt.paint(); });
   }
 
+  // 近 7 天延迟 + 可用率折线（数据来自 node_checks 聚合）
+  function trendChart(node, trend) {
+    if (!trend || !trend.buckets || !trend.buckets.length) {
+      return el('div', { class: 'faint small' }, '暂无历史记录');
+    }
+    const bs = trend.buckets;
+    const lat = bs.map(b => b.avg).filter(v => v != null);
+    if (!lat.length) {
+      return el('div', { class: 'faint small' }, '这段时间没有成功记录');
+    }
+    const W = 520, H = 132, PL = 34, PR = 8, PT = 10, PB = 20;
+    const iw = W - PL - PR, ih = H - PT - PB;
+    const maxL = Math.max(...lat) * 1.15;
+    const minL = Math.min(...lat) * 0.85;
+    const span = Math.max(1, maxL - minL);
+    const x = (i) => PL + (i / Math.max(1, bs.length - 1)) * iw;
+    const y = (v) => PT + ih - ((v - minL) / span) * ih;
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const elNS = (t, a) => { const e = document.createElementNS(svgNS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    const svg = elNS('svg', { viewBox: `0 0 ${W} ${H}`, class: 'trend-svg' });
+
+    // 网格 + 纵轴标签
+    for (let g = 0; g <= 3; g++) {
+      const yy = PT + (ih / 3) * g;
+      svg.append(elNS('line', { x1: PL, y1: yy, x2: W - PR, y2: yy, class: 'grid-line' }));
+      const v = Math.round(maxL - (span / 3) * g);
+      const tx = elNS('text', { x: PL - 5, y: yy + 3.5, class: 'axis-txt', 'text-anchor': 'end' });
+      tx.textContent = v;
+      svg.append(tx);
+    }
+
+    // 成功率柱（背景，越高越绿）
+    bs.forEach((b, i) => {
+      if (b.rate == null) return;
+      const bh = (b.rate / 100) * ih * 0.55;
+      svg.append(elNS('rect', {
+        x: x(i) - 3, y: PT + ih - bh, width: 6, height: bh,
+        fill: b.rate >= 90 ? 'var(--l-fast)' : b.rate >= 50 ? 'var(--l-mid)' : 'var(--l-fail)',
+        opacity: '0.16',
+      }));
+    });
+
+    // 延迟折线
+    let d = '', pen = false;
+    bs.forEach((b, i) => {
+      if (b.avg == null) { pen = false; return; }
+      d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(b.avg).toFixed(1) + ' ';
+      pen = true;
+    });
+    if (d) {
+      svg.append(elNS('path', { d, fill: 'none', stroke: 'var(--accent)', 'stroke-width': '2',
+        'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      // 数据点
+      bs.forEach((b, i) => {
+        if (b.avg == null) return;
+        svg.append(elNS('circle', { cx: x(i), cy: y(b.avg), r: 2.2, fill: 'var(--accent)' }));
+      });
+    }
+
+    const okCnt = bs.filter(b => b.rate != null && b.rate > 0).length;
+    const avgAll = Math.round(lat.reduce((a, b) => a + b, 0) / lat.length);
+    const bestAll = Math.min(...bs.map(b => b.best).filter(v => v != null));
+
+    return el('div', {},
+      el('div', { class: 'trend-wrap' }, svg),
+      el('div', { class: 'trend-legend' },
+        el('span', {}, el('i', { class: 'tl-line' }), '平均延迟'),
+        el('span', {}, el('i', { class: 'tl-bar' }), '成功率'),
+        el('span', { class: 'spacer' }),
+        el('span', { class: 'mono' }, `均 ${avgAll}ms · 最佳 ${bestAll}ms · ${okCnt}/${bs.length} 时段有数据`)));
+  }
+
   async function openDetail(id) {
     const data = await api(`/api/nodes/${id}`).catch(() => null);
     if (!data) return;
-    const { node, events } = data;
+    const { node, events, trend } = data;
     const targets = (state.data.targets || []).filter(t => t.enabled);
     drawer(`${flag(node.cc)} ${node.name}`, (body) => {
       body.append(
@@ -214,6 +402,9 @@ export async function render(host, ctx) {
             el('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '5px' } },
               el('span', { class: 'xsmall faint' }, '最佳'),
               latBadge(node.best_latency)))),
+        el('div', { class: 'drawer-sec' },
+          el('h4', {}, '近 7 天趋势'),
+          trendChart(node, trend)),
         el('div', { class: 'drawer-sec' },
           el('h4', {}, '信息'),
           el('dl', { class: 'kv' },

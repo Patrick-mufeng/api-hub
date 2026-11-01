@@ -2,7 +2,9 @@
 """FastAPI 路由 v3：REST API + 订阅下载 + 静态前端"""
 from __future__ import annotations
 
+import base64
 import json
+import yaml
 import shutil
 import time
 from pathlib import Path
@@ -10,7 +12,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import db, engine, notify, scheduler, subs, vault
+from . import db, engine, notify, scheduler, subs, vault, collect, parser
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="subhub v3", docs_url=None, redoc_url=None)
@@ -151,6 +153,174 @@ def list_nodes(alive: str = "", fav: str = "", cc: str = "", type: str = "",
     return {"nodes": nodes, "types": types, "ccs": ccs, "targets": targets}
 
 
+@app.post("/api/nodes/import")
+async def nodes_import(req: Request):
+    """手动导入：粘贴分享链接 / 订阅内容 / 单条 JSON，无需等 TG 采集。
+
+    支持：
+      - 单条或多条分享链接（vmess:// vless:// trojan:// ss:// hy2:// tuic://）
+      - base64 编码的订阅内容（自动识别）
+      - Clash YAML 的 proxies 段
+      - 原始 JSON（proxy dict）
+    返回去重后的新增数量与被拒数量。
+    """
+    b = await req.json()
+    text = (b.get("text") or "").strip()
+    if not text:
+        raise HTTPException(400, "内容为空")
+
+    uris: list[str] = []
+    # 1) 直接是链接
+    if "://" in text and not text.startswith("{"):
+        uris = parser.URI_RE.findall(text)
+        # 可能是 base64 订阅
+        if not uris:
+            try:
+                dec = base64.b64decode(text + "=" * (-len(text) % 4)).decode("utf-8", "ignore")
+                uris = parser.URI_RE.findall(dec)
+            except Exception:
+                pass
+    # 2) JSON / Clash YAML
+    if not uris:
+        if text.startswith("{"):
+            try:
+                obj = json.loads(text)
+                if isinstance(obj, dict) and "proxies" in obj:
+                    for pr in obj["proxies"]:
+                        u = parser.to_link(pr)
+                        if u:
+                            uris.append(u)
+                elif isinstance(obj, list):
+                    for pr in obj:
+                        u = parser.to_link(pr)
+                        if u:
+                            uris.append(u)
+                else:
+                    u = parser.to_link(obj)
+                    if u:
+                        uris.append(u)
+            except Exception:
+                pass
+        else:
+            # 3) 当作 base64 再试一次
+            try:
+                dec = base64.b64decode(text + "=" * (-len(text) % 4)).decode("utf-8", "ignore")
+                uris = parser.URI_RE.findall(dec)
+            except Exception:
+                pass
+            # 4) Clash YAML
+            if not uris:
+                try:
+                    obj = yaml.safe_load(text)
+                    for pr in (obj or {}).get("proxies") or []:
+                        u = parser.to_link(pr)
+                        if u:
+                            uris.append(u)
+                except Exception:
+                    pass
+
+    if not uris:
+        raise HTTPException(400, "没解析出任何节点，请检查格式")
+
+    # 解析 → 去重 → 入库
+    found: dict[str, tuple[str, dict]] = {}
+    bad = 0
+    for u in uris:
+        p = parser.parse_uri(u)
+        if not p:
+            bad += 1
+            continue
+        ok, _msg = parser.validate_proxy(p)
+        if not ok:
+            bad += 1
+            continue
+        fp = parser.fingerprint(p)
+        if fp not in found:
+            found[fp] = (u, p)
+
+    with db.conn() as c:
+        existing = {r["fp"] for r in c.execute("SELECT fp FROM nodes")}
+    new_fps = [fp for fp in found if fp not in existing]
+    dup = len(found) - len(new_fps)
+
+    added = 0
+    if new_fps:
+        # 地理定位（命中缓存则秒回）
+        servers = [str(found[fp][1].get("server") or "") for fp in new_fps]
+        try:
+            geo = collect.geo_lookup(servers, lambda m: None)
+        except Exception:
+            geo = {}
+        with db.conn() as c:
+            for fp in new_fps:
+                u, p = found[fp]
+                name = str(p.get("name") or p["type"])[:60]
+                cc = geo.get(str(p.get("server") or ""), "")
+                try:
+                    c.execute(
+                        """INSERT INTO nodes(fp,name,type,server,port,cc,raw_uri,proxy_json,
+                           source_id,first_seen,last_seen)
+                           VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                        (fp, name, p["type"], str(p.get("server") or ""),
+                         parser.clean_port(p.get("port")), cc, u[:2000],
+                         json.dumps(p, ensure_ascii=False), 0, time.time(), time.time()))
+                    added += 1
+                except Exception:
+                    pass
+            c.commit()
+    if added:
+        db.log_event("import", f"手动导入 {added} 个节点", "ok")
+    return {"ok": True, "added": added, "dup": dup, "bad": bad,
+            "total": len(uris), "msg": f"新增 {added} · 重复 {dup} · 无效 {bad}"}
+
+
+@app.get("/api/nodes/dups")
+def nodes_dups():
+    """疑似同源节点：相同 server+port+type 视为同一物理出口，只保留一个。
+
+    公开频道重复转发很常见，池子里常有几十个「同一机场不同备注」的节点，
+    白占测试轮次。这里按 server+port+type 分组给出重复组。
+    """
+    with db.conn() as c:
+        rows = [dict(r) for r in c.execute(
+            """SELECT server, port, type, COUNT(*) n,
+                      GROUP_CONCAT(id) ids, GROUP_CONCAT(name, ' | ') names
+               FROM nodes GROUP BY server, port, type HAVING n > 1
+               ORDER BY n DESC LIMIT 300""")]
+    total_extra = sum(r["n"] - 1 for r in rows)
+    return {"groups": rows, "extra": total_extra,
+            "msg": f"{len(rows)} 组重复，可清理 {total_extra} 个"}
+
+
+@app.post("/api/nodes/dups/prune")
+async def nodes_dups_prune(req: Request):
+    """清理重复节点：每组只保留延迟最好的（或最早入库的）"""
+    b = await req.json()
+    keep = b.get("keep") or "best"   # best | oldest | newest
+    order = {"best": "best_latency IS NULL, best_latency ASC",
+             "oldest": "first_seen ASC",
+             "newest": "first_seen DESC"}.get(keep, "best_latency IS NULL, best_latency ASC")
+    removed = 0
+    with db.conn() as c:
+        groups = c.execute(
+            """SELECT server, port, type FROM nodes
+               GROUP BY server, port, type HAVING COUNT(*) > 1""").fetchall()
+        for g in groups:
+            rows = c.execute(
+                f"""SELECT id FROM nodes WHERE server=? AND port=? AND type=?
+                    ORDER BY {order}""",
+                (g["server"], g["port"], g["type"])).fetchall()
+            drop = [r["id"] for r in rows[1:]]
+            for nid in drop:
+                c.execute("DELETE FROM node_checks WHERE node_id=?", (nid,))
+                c.execute("DELETE FROM nodes WHERE id=?", (nid,))
+                removed += 1
+        c.commit()
+    if removed:
+        db.log_event("cleanup", f"清理重复节点 {removed} 个", "warn")
+    return {"ok": True, "removed": removed, "msg": f"已清理 {removed} 个重复节点"}
+
+
 @app.get("/api/nodes/{node_id}")
 def node_detail(node_id: int):
     with db.conn() as c:
@@ -168,7 +338,44 @@ def node_detail(node_id: int):
             (node_id,))]
     node["per_target"] = json.loads(node["per_target"]) if node["per_target"] else {}
     node.pop("proxy_json", None)
-    return {"node": node, "checks": checks, "events": events}
+    return {"node": node, "checks": checks, "events": events,
+            "trend": node_trend(node_id)}
+
+
+def node_trend(node_id: int, hours: int = 168, buckets: int = 42):
+    """节点历史趋势：按时间分桶，返回每桶的平均/最佳延迟与成功率。
+
+    node_checks 里每次检查都有一条记录，但前端原来完全没用到。
+    这里聚合成折线可用的序列：默认 7 天、42 个桶（每桶 4 小时）。
+    """
+    import time as _t
+    now = _t.time()
+    since = now - hours * 3600
+    span = max(1.0, (now - since) / buckets)
+    with db.conn() as c:
+        rows = c.execute(
+            "SELECT ts, ok, latency_ms FROM node_checks WHERE node_id=? AND ts>=? ORDER BY ts",
+            (node_id, since)).fetchall()
+    out = []
+    for i in range(buckets):
+        lo = since + i * span
+        hi = lo + span
+        grp = [r for r in rows if lo <= r["ts"] < hi]
+        if not grp:
+            out.append({"t": round(lo), "n": 0, "ok": 0,
+                        "avg": None, "best": None, "rate": None})
+            continue
+        oks = [r for r in grp if r["ok"]]
+        lats = [r["latency_ms"] for r in oks if r["latency_ms"]]
+        out.append({
+            "t": round(lo),
+            "n": len(grp),
+            "ok": len(oks),
+            "avg": round(sum(lats) / len(lats)) if lats else None,
+            "best": min(lats) if lats else None,
+            "rate": round(len(oks) / len(grp) * 100),
+        })
+    return {"buckets": out, "hours": hours, "span_s": round(span)}
 
 
 @app.post("/api/nodes/retest")
@@ -258,6 +465,21 @@ def run_now():
 
 
 # ---------------- 目标网站 ----------------
+@app.get("/api/meta")
+def meta():
+    """前端筛选/导出的枚举值：协议、国家、格式清单"""
+    with db.conn() as c:
+        types = [r[0] for r in c.execute(
+            "SELECT DISTINCT type FROM nodes WHERE type<>'' ORDER BY type")]
+        ccs = [r[0] for r in c.execute(
+            "SELECT DISTINCT cc FROM nodes WHERE cc<>'' ORDER BY cc")]
+        total = c.execute("SELECT COUNT(*) FROM nodes").fetchone()[0]
+        alive = c.execute("SELECT COUNT(*) FROM nodes WHERE alive=1").fetchone()[0]
+    return {"types": types, "countries": ccs, "total": total, "alive": alive,
+            "formats": [{"key": k, "clients": subs.FORMAT_CLIENTS.get(k, ""),
+                         "ext": subs.FORMAT_META[k][1]} for k in subs.FORMATS]}
+
+
 @app.get("/api/targets")
 def targets_list():
     with db.conn() as c:
@@ -379,7 +601,9 @@ def subs_get():
         rows = [dict(r) for r in c.execute("SELECT * FROM subs")]
     for s in rows:
         s["filters"] = json.loads(s["filters"] or "{}")
-    return {"subs": rows}
+    formats = [{"key": k, "clients": subs.FORMAT_CLIENTS.get(k, ""),
+                "ext": subs.FORMAT_META[k][1]} for k in subs.FORMATS]
+    return {"subs": rows, "formats": formats}
 
 
 @app.post("/api/subs/{kind}")

@@ -1,9 +1,22 @@
 # -*- coding: utf-8 -*-
-"""订阅分发：实时 / 收藏两条常驻链接，格式与过滤
+"""订阅分发：多软件格式输出 + 多订阅（realtime / vault / custom）
 
-输出格式：clash（Clash/mihomo YAML）、v2ray（分享链接逐行 base64）。
-过滤条件（filters JSON）：max_latency（ms 上限）、countries（[]为不限）、
-types（协议）、include / exclude（节点名正则）。输出按延迟升序。
+支持的输出格式（按客户端生态归类）：
+  clash        Clash / mihomo / Clash Verge / ClashMetaForAndroid  → YAML
+  clash-meta   同上但带 meta 专属字段（client-fingerprint / reality）
+  v2ray        V2RayN / V2RayNG / NekoBox / Shadowrocket          → base64 分享链接
+  v2ray-raw    同上但不做 base64（纯分享链接逐行，便于人工阅读）
+  singbox      sing-box / SFI / SFM / Karing                       → JSON
+  singbox-yaml 保留占位（sing-box 只吃 JSON，这里给 Hiddify 风格）
+  surge        Surge / Shadowrocket(Surge 语法)                    → conf
+  quantumult   Quantumult X                                        → conf
+  loon         Loon                                               → conf
+  shadowrocket Shadowrocket (base64，等价 v2ray)                    → base64
+  trojan       Trojan-Go                                          → 分享链接
+
+过滤条件（filters JSON）：
+  max_latency(ms) / min_latency / countries([]) / types([])
+  include / exclude（节点名正则） / only_fav / limit
 """
 from __future__ import annotations
 
@@ -11,24 +24,61 @@ import base64
 import json
 import re
 import secrets
+from typing import Any
 
 import yaml
 
 from . import db, mihomo, parser
 
-FORMATS = ("clash", "v2ray")
+# 格式 → (content_type, 扩展名)
+FORMAT_META = {
+    "clash":        ("text/yaml; charset=utf-8", "yaml"),
+    "clash-meta":   ("text/yaml; charset=utf-8", "yaml"),
+    "v2ray":        ("text/plain; charset=utf-8", "txt"),
+    "v2ray-raw":    ("text/plain; charset=utf-8", "txt"),
+    "singbox":      ("application/json; charset=utf-8", "json"),
+    "surge":        ("text/plain; charset=utf-8", "conf"),
+    "quantumult":   ("text/plain; charset=utf-8", "conf"),
+    "loon":         ("text/plain; charset=utf-8", "conf"),
+    "shadowrocket": ("text/plain; charset=utf-8", "txt"),
+    "trojan":       ("text/plain; charset=utf-8", "txt"),
+}
+
+FORMATS = tuple(FORMAT_META.keys())
+
+# 格式 → 面向的客户端（前端展示用）
+FORMAT_CLIENTS = {
+    "clash":        "Clash · mihomo · Clash Verge · CFW",
+    "clash-meta":   "Clash Meta · mihomo · FlClash · Verge Rev",
+    "v2ray":        "V2RayN · V2RayNG · NekoBox · v2rayA",
+    "v2ray-raw":    "V2RayN（明文链接，便于复制）",
+    "singbox":      "sing-box · SFI · SFM · Karing · Hiddify",
+    "surge":        "Surge · Shadowrocket（Surge 语法）",
+    "quantumult":   "Quantumult X",
+    "loon":         "Loon",
+    "shadowrocket": "Shadowrocket · Stash",
+    "trojan":       "Trojan-Go · 通用链接",
+}
 
 
 def apply_filters(nodes: list[dict], filters: dict) -> list[dict]:
     max_lat = filters.get("max_latency") or None
+    min_lat = filters.get("min_latency") or None
     try:
         max_lat = int(max_lat) if max_lat else None
+        min_lat = int(min_lat) if min_lat else None
     except (TypeError, ValueError):
-        max_lat = None
+        max_lat = min_lat = None
     countries = {c.upper() for c in (filters.get("countries") or []) if c}
     types = {t.lower() for t in (filters.get("types") or []) if t}
     inc = (filters.get("include") or "").strip()
     exc = (filters.get("exclude") or "").strip()
+    only_fav = bool(filters.get("only_fav"))
+    limit = filters.get("limit")
+    try:
+        limit = int(limit) if limit else 0
+    except (TypeError, ValueError):
+        limit = 0
     try:
         inc_re = re.compile(inc, re.I) if inc else None
         exc_re = re.compile(exc, re.I) if exc else None
@@ -37,7 +87,10 @@ def apply_filters(nodes: list[dict], filters: dict) -> list[dict]:
 
     out = []
     for n in nodes:
-        if max_lat and (n["best_latency"] or 10 ** 9) > max_lat:
+        lat = n["best_latency"]
+        if max_lat and (lat or 10 ** 9) > max_lat:
+            continue
+        if min_lat and (lat or 0) < min_lat:
             continue
         if countries and (n["cc"] or "").upper() not in countries:
             continue
@@ -47,14 +100,17 @@ def apply_filters(nodes: list[dict], filters: dict) -> list[dict]:
             continue
         if exc_re and exc_re.search(n["name"] or ""):
             continue
+        if only_fav and n.get("fav_status") not in ("active", "locked"):
+            continue
         out.append(n)
     out.sort(key=lambda x: (x["best_latency"] if x["best_latency"] is not None else 10 ** 9, x["id"]))
-    return out
+    return out[:limit] if limit else out
 
 
-def _display_name(n: dict, used: set[str]) -> str:
+def _display_name(n: dict, used: set) -> str:
     base = f"{(n['cc'] or 'NA').upper()} · {n['fp'][:4]}" if n.get("fp") else (n["name"] or "node")
-    base = re.sub(r'[\\/"\']', "", base)[:40] or "node"
+    # 各客户端对名字里的特殊字符容忍度不同，统一剔除
+    base = re.sub(r"[\\/\"'\[\]{}(),:=]", "", base)[:40] or "node"
     name = base
     i = 2
     while name in used:  # mihomo 按 name 索引，必须唯一
@@ -64,18 +120,43 @@ def _display_name(n: dict, used: set[str]) -> str:
     return name
 
 
-def to_clash(nodes: list[dict]) -> str:
-    proxies = []
-    used: set[str] = set()
-    names = []
+def _proxies(nodes: list[dict]) -> list[dict]:
+    """把节点的 proxy_json 取出并赋予唯一显示名"""
+    used: set = set()
+    out = []
     for n in nodes:
-        p = json.loads(n["proxy_json"])
+        try:
+            p = json.loads(n["proxy_json"])
+        except Exception:
+            continue
         p["name"] = _display_name(n, used)
-        names.append(p["name"])
-        proxies.append(p)
-    if not proxies:
-        proxies, names = [], []
-    cfg = {
+        out.append(p)
+    return out
+
+
+# ---------------- Clash 系 ----------------
+def _clash_proxy(p: dict, meta: bool) -> dict:
+    """单个 proxy 转为 Clash 可识别结构；meta=True 时补 reality / fingerprint"""
+    q = dict(p)
+    # Clash 不认识 sing-box 的字段，去掉以免报错
+    for k in ("udp", "tls"):
+        if k == "tls" and q.get("tls") is True:
+            q["tls"] = True  # clash 支持 tls 布尔
+        elif k == "udp":
+            pass
+    if not meta:
+        q.pop("client-fingerprint", None)
+        ro = q.get("reality-opts")
+        if ro:
+            # 老版 Clash 不支持 reality，降级为普通 tls
+            q.pop("reality-opts", None)
+    return q
+
+
+def to_clash(nodes: list[dict], meta: bool = False) -> str:
+    proxies = [_clash_proxy(p, meta) for p in _proxies(nodes)]
+    names = [p["name"] for p in proxies]
+    cfg: dict[str, Any] = {
         "mixed-port": 7890,
         "allow-lan": False,
         "mode": "rule",
@@ -94,38 +175,303 @@ def to_clash(nodes: list[dict]) -> str:
     return mihomo.dump_config(cfg)
 
 
-def to_v2ray(nodes: list[dict]) -> str:
-    used: set[str] = set()
+# ---------------- 分享链接系 ----------------
+def to_v2ray(nodes: list[dict], raw: bool = False) -> str:
+    used: set = set()
     lines = []
     for n in nodes:
-        p = json.loads(n["proxy_json"])
+        try:
+            p = json.loads(n["proxy_json"])
+        except Exception:
+            continue
         p["name"] = _display_name(n, used)
         link = parser.to_link(p)
         if link:
             lines.append(link)
-    return base64.b64encode("\n".join(lines).encode()).decode()
+    body = "\n".join(lines)
+    return body if raw else base64.b64encode(body.encode()).decode()
+
+
+def to_shadowrocket(nodes: list[dict]) -> str:
+    return to_v2ray(nodes, raw=False)
+
+
+# ---------------- sing-box ----------------
+def _singbox_outbound(p: dict) -> dict | None:
+    t = (p.get("type") or "").lower()
+    tls = {}
+    if p.get("tls") or t in ("trojan", "hysteria2", "hy2", "tuic"):
+        tls = {"enabled": True}
+        sni = p.get("servername") or p.get("sni") or p.get("server")
+        if sni:
+            tls["server_name"] = sni
+        if p.get("skip-cert-verify") or p.get("insecure"):
+            tls["insecure"] = True
+        alpn = p.get("alpn")
+        if alpn:
+            tls["alpn"] = alpn if isinstance(alpn, list) else [alpn]
+        fp = p.get("client-fingerprint")
+        if fp:
+            tls["utls"] = {"enabled": True, "fingerprint": fp}
+        ro = p.get("reality-opts") or {}
+        if ro:
+            tls["reality"] = {"enabled": True,
+                              "public_key": ro.get("public-key", ""),
+                              "short_id": ro.get("short-id", "")}
+
+    base = {"tag": p["name"], "server": p.get("server", ""), "server_port": int(p.get("port") or 0)}
+    net = (p.get("network") or "tcp").lower()
+    transport = None
+    if net == "ws":
+        ws = p.get("ws-opts") or {}
+        transport = {"type": "ws", "path": ws.get("path", "/")}
+        hdrs = (ws.get("headers") or {})
+        if hdrs:
+            transport["headers"] = hdrs
+    elif net == "grpc":
+        transport = {"type": "grpc",
+                     "service_name": (p.get("grpc-opts") or {}).get("grpc-service-name", "")}
+    elif net in ("http", "h2"):
+        h2 = p.get("h2-opts") or {}
+        transport = {"type": "http", "path": h2.get("path", "/")}
+        host = h2.get("host") or []
+        if host:
+            transport["host"] = host if isinstance(host, list) else [host]
+
+    if t == "vmess":
+        o = {**base, "type": "vmess", "uuid": p.get("uuid", ""),
+             "security": p.get("cipher") or "auto",
+             "alter_id": int(p.get("alterId", 0) or 0)}
+    elif t == "vless":
+        o = {**base, "type": "vless", "uuid": p.get("uuid", "")}
+        flow = p.get("flow")
+        if flow:
+            o["flow"] = flow
+    elif t == "trojan":
+        o = {**base, "type": "trojan", "password": p.get("password", "")}
+    elif t in ("hysteria2", "hy2"):
+        o = {**base, "type": "hysteria2", "password": p.get("password") or p.get("auth", "")}
+    elif t == "tuic":
+        o = {**base, "type": "tuic", "uuid": p.get("uuid", ""),
+             "password": p.get("password", "")}
+        cc = p.get("congestion-controller")
+        if cc:
+            o["congestion_control"] = cc
+    elif t == "ss":
+        o = {**base, "type": "shadowsocks", "method": p.get("cipher", ""),
+             "password": p.get("password", "")}
+    else:
+        return None
+
+    if tls:
+        o["tls"] = tls
+    if transport:
+        o["transport"] = transport
+    return o
+
+
+def to_singbox(nodes: list[dict]) -> str:
+    outbounds = []
+    tags = []
+    for p in _proxies(nodes):
+        o = _singbox_outbound(p)
+        if o:
+            outbounds.append(o)
+            tags.append(o["tag"])
+    cfg = {
+        "log": {"level": "info"},
+        "inbounds": [{"type": "mixed", "tag": "mixed-in",
+                      "listen": "127.0.0.1", "listen_port": 2080}],
+        "outbounds": [
+            {"type": "selector", "tag": "proxy", "outbounds": ["auto"] + tags,
+             "default": "auto"},
+            {"type": "urltest", "tag": "auto", "outbounds": tags or ["direct"],
+             "url": "http://www.gstatic.com/generate_204", "interval": "5m"},
+        ] + outbounds + [{"type": "direct", "tag": "direct"}],
+        "route": {"rules": [{"protocol": "dns", "outbound": "direct"}],
+                  "final": "proxy", "auto_detect_interface": True},
+    }
+    return json.dumps(cfg, ensure_ascii=False, indent=2)
+
+
+# ---------------- 规则型客户端（Surge / Quantumult / Loon）----------------
+def _surge_line(p: dict) -> str:
+    t = (p.get("type") or "").lower()
+    name = p["name"]
+    srv, port = p.get("server", ""), int(p.get("port") or 0)
+    tls = bool(p.get("tls")) or t in ("trojan", "hysteria2", "hy2", "tuic")
+    sni = p.get("servername") or p.get("sni") or ""
+    net = (p.get("network") or "tcp").lower()
+    ws = p.get("ws-opts") or {}
+    parts = []
+
+    if t == "ss":
+        parts = [f"{name} = ss", srv, str(port), f'encrypt-method={p.get("cipher","")}',
+                 f'password={p.get("password","")}']
+    elif t == "vmess":
+        parts = [f"{name} = vmess", srv, str(port), f'username={p.get("uuid","")}',
+                 f'vmess-aead={"true" if not p.get("alterId") else "false"}']
+    elif t == "vless":
+        parts = [f"{name} = vless", srv, str(port), f'username={p.get("uuid","")}']
+        if p.get("flow"):
+            parts.append(f'flow={p["flow"]}')
+    elif t == "trojan":
+        parts = [f"{name} = trojan", srv, str(port), f'password={p.get("password","")}']
+    elif t in ("hysteria2", "hy2"):
+        parts = [f"{name} = hysteria2", srv, str(port),
+                 f'password={p.get("password") or p.get("auth","")}']
+    else:
+        return ""
+
+    if tls and t not in ("trojan", "hysteria2", "hy2"):
+        parts.append("tls=true")
+    if sni:
+        parts.append(f"sni={sni}")
+    if p.get("skip-cert-verify") or p.get("insecure"):
+        parts.append("skip-cert-verify=true")
+    if net == "ws":
+        parts.append("ws=true")
+        parts.append(f'ws-path={ws.get("path", "/")}')
+        host = (ws.get("headers") or {}).get("Host")
+        if host:
+            parts.append(f"ws-headers=Host:{host}")
+    elif net == "grpc":
+        parts.append("grpc=true")
+        gname = (p.get("grpc-opts") or {}).get("grpc-service-name", "")
+        if gname:
+            parts.append(f"grpc-service-name={gname}")
+    return ", ".join(parts)
+
+
+def to_surge(nodes: list[dict]) -> str:
+    lines = []
+    for p in _proxies(nodes):
+        ln = _surge_line(p)
+        if ln:
+            lines.append(ln)
+    head = [
+        "#!MANAGED-CONFIG interval=600",
+        "",
+        "[General]",
+        "loglevel = notify",
+        "internet-test-url = http://www.gstatic.com/generate_204",
+        "",
+        "[Proxy]",
+    ]
+    groups = [
+        "",
+        "[Proxy Group]",
+        f'Proxy = select, {"Auto, " if lines else ""}DIRECT',
+        f"Auto = url-test, {', '.join(p['name'] for p in _proxies(nodes)) or 'DIRECT'}",
+        "",
+        "[Rule]",
+        "FINAL,Proxy",
+    ]
+    return "\n".join(head + lines + groups)
+
+
+def to_quantumult(nodes: list[dict]) -> str:
+    lines = []
+    for p in _proxies(nodes):
+        ln = _surge_line(p)
+        if ln:
+            lines.append(ln.replace(" = ", " = ", 1))
+    names = [p["name"] for p in _proxies(nodes)]
+    head = [
+        "[General]",
+        "server_check_url=http://www.gstatic.com/generate_204",
+        "",
+        "[Proxy]",
+    ]
+    tail = [
+        "",
+        "[Proxy Group]",
+        f"Proxy = select, {', '.join(names) if names else 'direct'}",
+        f"Auto = url-test, {', '.join(names) if names else 'direct'}, url=http://www.gstatic.com/generate_204, interval=600",
+        "",
+        "[filter_local]",
+        "final, Proxy",
+    ]
+    return "\n".join(head + lines + tail)
+
+
+def to_loon(nodes: list[dict]) -> str:
+    lines = []
+    for p in _proxies(nodes):
+        ln = _surge_line(p)
+        if ln:
+            lines.append(ln)
+    names = [p["name"] for p in _proxies(nodes)]
+    head = ["[General]", "internet-test-url = http://www.gstatic.com/generate_204", "", "[Proxy]"]
+    tail = [
+        "",
+        "[Proxy Group]",
+        f"Proxy = select, {', '.join(names) if names else 'DIRECT'}",
+        f"Auto = url-test, {', '.join(names) if names else 'DIRECT'}, url = http://www.gstatic.com/generate_204, interval = 600",
+        "",
+        "[Rule]",
+        "FINAL,Proxy",
+    ]
+    return "\n".join(head + lines + tail)
+
+
+# ---------------- 渲染入口 ----------------
+def render_body(kind: str, fmt: str, filters: dict, nodes: list[dict]) -> str:
+    if fmt == "clash":
+        return to_clash(nodes, meta=False)
+    if fmt == "clash-meta":
+        return to_clash(nodes, meta=True)
+    if fmt == "v2ray":
+        return to_v2ray(nodes, raw=False)
+    if fmt == "v2ray-raw":
+        return to_v2ray(nodes, raw=True)
+    if fmt == "singbox":
+        return to_singbox(nodes)
+    if fmt == "surge":
+        return to_surge(nodes)
+    if fmt == "quantumult":
+        return to_quantumult(nodes)
+    if fmt == "loon":
+        return to_loon(nodes)
+    if fmt == "shadowrocket":
+        return to_shadowrocket(nodes)
+    if fmt == "trojan":
+        return to_v2ray(nodes, raw=True)
+    return to_clash(nodes, meta=False)
+
+
+def node_pool(kind: str, filters: dict) -> list[dict]:
+    with db.conn() as c:
+        if kind == "realtime":
+            rows = c.execute("SELECT * FROM nodes WHERE alive=1").fetchall()
+        elif kind == "vault":
+            rows = c.execute(
+                "SELECT * FROM nodes WHERE alive=1 AND fav_status IN ('active','locked')").fetchall()
+        else:
+            # 自定义订阅：按 filters 里的 pool 决定
+            pool = filters.get("pool") or "vault"
+            if pool == "all":
+                rows = c.execute("SELECT * FROM nodes WHERE alive=1").fetchall()
+            elif pool == "fav":
+                rows = c.execute(
+                    "SELECT * FROM nodes WHERE alive=1 AND fav_status IN ('active','locked')").fetchall()
+            else:
+                rows = c.execute("SELECT * FROM nodes WHERE alive=1").fetchall()
+    return apply_filters([dict(r) for r in rows], filters)
 
 
 def render(kind: str) -> tuple[str, str, str]:
-    """返回 (body, content_type, filename)。节点集：
-    realtime = 本轮全部连通节点；vault = 收藏库（active + locked）当前连通节点。"""
-    cfg = db.get_settings()
+    """返回 (body, content_type, filename)"""
     with db.conn() as c:
         sub = c.execute("SELECT * FROM subs WHERE kind=?", (kind,)).fetchone()
         if not sub:
             return "# 未知订阅", "text/plain", "sub.txt"
         filters = json.loads(sub["filters"] or "{}")
-        if kind == "realtime":
-            rows = c.execute("SELECT * FROM nodes WHERE alive=1").fetchall()
-        else:
-            rows = c.execute(
-                "SELECT * FROM nodes WHERE alive=1 AND fav_status IN ('active','locked')").fetchall()
-    nodes = [dict(r) for r in rows]
-    nodes = apply_filters(nodes, filters)
-    fmt = sub["format"]
-    if fmt == "v2ray":
-        return to_v2ray(nodes), "text/plain; charset=utf-8", f"subhub-{kind}.txt"
-    return to_clash(nodes), "text/yaml; charset=utf-8", f"subhub-{kind}.yaml"
+        fmt = sub["format"] or "clash"
+    nodes = node_pool(kind, filters)
+    body = render_body(kind, fmt, filters, nodes)
+    ct, ext = FORMAT_META.get(fmt, ("text/plain; charset=utf-8", "txt"))
+    return body, ct, f"api-hub-{kind}.{ext}"
 
 
 def retoken(kind: str) -> str:

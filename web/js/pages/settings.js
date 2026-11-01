@@ -306,15 +306,23 @@ export async function render(host, ctx) {
       realtime: ['实时订阅', '本轮全部连通节点'],
       vault: ['收藏订阅', '收藏库中当前连通节点'],
     };
+    const formats = subs.formats || [];
     for (const s of subs.subs) {
       const [name, desc] = meta[s.kind] || [s.kind, ''];
       const f = s.filters || {};
       const draftF = { ...f };
       const urlBox = copyBox(`${location.origin}/sub/${s.token}`);
-      body.append(el('div', { style: { marginBottom: '16px', paddingBottom: '14px', borderBottom: '1px solid var(--border)' } },
-        el('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' } },
-          el('span', { class: 'strong' }, name),
-          el('span', { class: 'xsmall faint' }, desc),
+
+      // 格式下拉：分组显示面向的客户端，避免用户不知道选哪个
+      const fmtOpts = formats.map(fo => [
+        fo.key,
+        fo.key + '  ·  ' + (fo.clients || ''),
+      ]);
+
+      body.append(el('div', { class: 'sub2-block' },
+        el('div', { class: 'sub2-head' },
+          el('span', { class: 'sub2-name' }, name),
+          el('span', { class: 'sub2-desc' }, desc),
           el('span', { class: 'spacer' }),
           el('button', {
             class: 'btn sm danger',
@@ -326,41 +334,77 @@ export async function render(host, ctx) {
             },
           }, '重建链接')),
         urlBox,
-        el('div', { class: 'form-row', style: { marginTop: '10px' } },
-          field2(select([['clash', 'Clash / mihomo YAML'], ['v2ray', 'V2Ray base64']], {
+
+        el('div', { class: 'form-row', style: { marginTop: '12px' } },
+          field2(select(fmtOpts, {
             value: s.format || 'clash',
             full: true,
             onChange: (v) => { s.format = v; saveSub(s, draftF); },
           }), '输出格式'),
-          field2(numInput(draftF, 'max_latency', 'ms 上限'), '延迟上限（留空不限）')),
+
+          field2(select([
+            ['', '不限（实时 = 全部连通）'],
+            ['all', '全部连通节点'],
+            ['fav', '仅收藏节点'],
+          ], {
+            value: draftF.pool || '',
+            full: true,
+            onChange: (v) => { draftF.pool = v; },
+          }), '节点范围')),
+
         el('div', { class: 'form-row' },
-          field2(textInput(draftF, 'countries', 'US,SG'), '国家（逗号分隔，留空不限）'),
-          field2(textInput(draftF, 'types', 'vless,trojan'), '协议（逗号分隔，留空不限）')),
+          field2(numInput(draftF, 'max_latency', '留空不限'), '延迟上限 ms'),
+          field2(numInput(draftF, 'min_latency', '留空不限'), '延迟下限 ms')),
+
         el('div', { class: 'form-row' },
-          field2(textInput(draftF, 'include', ''), '包含正则（节点名）'),
-          field2(textInput(draftF, 'exclude', ''), '排除正则（节点名）')),
-        el('div', { style: { textAlign: 'right', marginTop: '6px' } },
-          el('button', { class: 'btn sm primary', onclick: () => saveSub(s, draftF, true) }, '保存过滤'))));
+          field2(numInput(draftF, 'limit', '留空不限'), '最多节点数'),
+          field2(select([
+            ['', '不限制'],
+            ['1', '仅收藏 + 锁定'],
+          ], {
+            value: draftF.only_fav ? '1' : '',
+            full: true,
+            onChange: (v) => { draftF.only_fav = !!v; },
+          }), '仅收藏节点')),
+
+        el('div', { class: 'form-row' },
+          field2(textInput(draftF, 'countries', 'JP,SG,US'), '国家（逗号分隔）'),
+          field2(textInput(draftF, 'types', 'vless,trojan'), '协议（逗号分隔）')),
+
+        el('div', { class: 'form-row' },
+          field2(textInput(draftF, 'include', '如 香港|HK'), '包含正则（节点名）'),
+          field2(textInput(draftF, 'exclude', '如 过期|剩余'), '排除正则（节点名）')),
+
+        el('div', { class: 'sub2-foot' },
+          el('span', { class: 'xsmall faint' },
+            '修改后点保存生效；客户端下拉订阅即可更新'),
+          el('span', { class: 'spacer' }),
+          el('button', { class: 'btn sm primary', onclick: () => saveSub(s, draftF, true) }, '保存设置'))));
     }
-    return card('订阅', body);
+    return card('订阅分发', body);
 
     function saveSub(s, draftF, hint = false) {
       const clean = {};
       for (const [k, v] of Object.entries(draftF)) {
         if (v === '' || v == null) continue;
-        if (k === 'max_latency') clean[k] = Number(v);
-        else if (k === 'countries' || k === 'types') clean[k] = String(v).split(',').map(x => x.trim()).filter(Boolean);
-        else clean[k] = v;
+        if (k === 'max_latency' || k === 'min_latency' || k === 'limit') clean[k] = Number(v);
+        else if (k === 'countries' || k === 'types') {
+          const arr = String(v).split(',').map(x => x.trim()).filter(Boolean);
+          if (arr.length) clean[k] = arr;
+        } else clean[k] = v;
       }
       api(`/api/subs/${s.kind}`, { method: 'POST', body: { format: s.format, filters: clean } })
-        .then(() => hint && toast('订阅已更新', 'ok'))
+        .then(() => {
+          if (hint) toast('订阅已更新', 'ok');
+          if (settingsDirty) settingsDirty(false);
+        })
         .catch(e => toast(e.message, 'err'));
     }
 
     function numInput(d, key, ph) {
       return el('input', {
         class: 'input mono', placeholder: ph, value: d[key] ?? '',
-        oninput: (e) => { d[key] = e.target.value; },
+        oninput: (e) => { d[key] = e.target.value; if (settingsDirty) settingsDirty(true); },
       });
     }
     function textInput(d, key, ph) {
@@ -368,7 +412,7 @@ export async function render(host, ctx) {
       const shown = Array.isArray(cur) ? cur.join(',') : (cur || '');
       return el('input', {
         class: 'input mono', placeholder: ph, value: shown,
-        oninput: (e) => { d[key] = e.target.value; },
+        oninput: (e) => { d[key] = e.target.value; if (settingsDirty) settingsDirty(true); },
       });
     }
     function field2(input, lab) {
