@@ -823,8 +823,15 @@
 .vl-risk-tx span { color: #A55E6B; font-size: 11.5px; }
 
 /* ---- 工具栏 ---- */
-.vl-toolbar { display: flex; align-items: center; gap: 12px; }
-.vl-toolbar-l { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
+.vl-toolbar {
+  display: flex; align-items: center; gap: 14px;
+  padding: 2px 0;
+}
+.vl-toolbar-l {
+  display: flex; align-items: baseline; gap: 9px; min-width: 0;
+  /* 标题组与右侧控件之间留出明确距离 */
+  margin-right: auto;
+}
 .vl-toolbar-l h3 {
   margin: 0; font-size: 14px; font-weight: 680;
   letter-spacing: -.018em; color: var(--ink); white-space: nowrap;
