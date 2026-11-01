@@ -1,5 +1,5 @@
 // ============ UI 组件：Toast / 抽屉 / 弹窗 ============
-import { el } from './core.js';
+import { $, el } from './core.js';
 
 const layer = () => document.getElementById('layer');
 
