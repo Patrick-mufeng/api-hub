@@ -5,6 +5,7 @@ import { enter } from '../motion.js';
 import { select } from '../select.js';
 
 export const title = '设置';
+let settingsDirty = null;   // 保存条脏标记回调
 
 export async function render(host, ctx) {
   const [cfg, targetsData, sourcesData, subs] = await Promise.all([
@@ -20,7 +21,7 @@ export async function render(host, ctx) {
   const aside = el('aside', { class: 'set2-aside' });
   const main = el('div', { class: 'set2-main' });
   shell.append(aside, main);
-  host.append(shell, saveBar(draft));
+  host.append(saveBar(draft), shell);
   enter(host);
 
   const SECTIONS = [
@@ -100,6 +101,7 @@ export async function render(host, ctx) {
       style: width ? { width } : {},
       oninput: (e) => {
         draft[key] = type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value;
+        if (settingsDirty) settingsDirty(true);
       },
     });
     return el('label', { class: 'field' },
@@ -112,7 +114,10 @@ export async function render(host, ctx) {
     const wrap = el('label', { class: 'check' });
     const input = el('input', {
       type: 'checkbox', checked: !!Number(draft[key]),
-      onchange: (e) => { draft[key] = e.target.checked ? 1 : 0; },
+      onchange: (e) => {
+        draft[key] = e.target.checked ? 1 : 0;
+        if (settingsDirty) settingsDirty(true);
+      },
     });
     wrap.append(input, el('span', {}, lab));
     return wrap;
@@ -379,27 +384,44 @@ export async function render(host, ctx) {
   function row3(...cells) { return el('div', { class: 'form-row3' }, ...cells); }
 
   function saveBar(draft) {
-    return el('div', {
-      class: 'card', style: {
-        position: 'sticky', bottom: '12px', zIndex: 10,
-        padding: '10px 16px', display: 'flex', alignItems: 'center', gap: '10px',
+    // 顶部吸顶保存条：滚到任何位置都能直接保存，不用回底部
+    const state = el('span', { class: 'sv-state' }, '未修改');
+    const btn = el('button', {
+      class: 'btn primary', disabled: true,
+      onclick: async () => {
+        const clean = {};
+        for (const [k, v] of Object.entries(draft)) {
+          if (k.startsWith('__')) continue;
+          if (v === '' || v == null) continue;
+          clean[k] = v;
+        }
+        try {
+          await api('/api/settings', { method: 'POST', body: clean });
+          toast('设置已保存', 'ok');
+          state.textContent = '已保存';
+          state.className = 'sv-state saved';
+          btn.disabled = true;
+          markDirty.flag = false;
+        } catch (err) { toast(err.message, 'err'); }
       },
-    },
-      el('span', { class: 'small faint' }, '标量参数修改后需保存；目标 / 来源 / 订阅为即时生效'),
+    }, '保存设置');
+
+    // 暴露给 field() 调用
+    const api2 = (dirtyNow) => {
+      if (!dirtyNow) return;
+      state.textContent = '有未保存修改';
+      state.className = 'sv-state dirty';
+      btn.disabled = false;
+    };
+    api2.flag = false;
+    settingsDirty = api2;
+
+    return el('div', { class: 'savebar' },
+      el('div', { class: 'savebar-left' },
+        el('span', { class: 'savebar-title' }, '参数设置'),
+        state),
       el('span', { class: 'spacer' }),
-      el('button', {
-        class: 'btn primary',
-        onclick: async (e) => {
-          const clean = {};
-          for (const [k, v] of Object.entries(draft)) {
-            if (v === '' || v == null) continue;
-            clean[k] = v;
-          }
-          try {
-            await api('/api/settings', { method: 'POST', body: clean });
-            toast('设置已保存', 'ok');
-          } catch (err) { toast(err.message, 'err'); }
-        },
-      }, '保存设置'));
+      el('span', { class: 'savebar-hint' }, '目标 / 来源 / 订阅即时生效'),
+      btn);
   }
 }

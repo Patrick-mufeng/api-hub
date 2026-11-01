@@ -557,3 +557,50 @@
   .set2-navitem .set2-navtx span { display: none; }
   .set2-sectx p { display: none; }
 }
+
+/* ============================================================
+   设置页：顶部吸顶保存条
+   ============================================================ */
+.savebar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  margin-bottom: 18px;
+  background: rgba(255,255,255,.86);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: 0 6px 22px rgba(86,98,142,.07);
+  transition: box-shadow .2s ease;
+}
+.savebar:hover { box-shadow: 0 8px 26px rgba(86,98,142,.10); }
+.savebar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.savebar-title {
+  font-size: 13px; font-weight: 650; color: var(--ink);
+  letter-spacing: -.012em;
+}
+.savebar .spacer { flex: 1; }
+.savebar-hint {
+  font-size: 11px; color: var(--ink-4);
+  white-space: nowrap;
+}
+
+/* 保存状态徽章 */
+.sv-state {
+  font-size: 10.5px; font-weight: 600;
+  padding: 3px 9px; border-radius: var(--r-pill);
+  background: var(--surface-3); color: var(--ink-4);
+  white-space: nowrap;
+  transition: background .18s ease, color .18s ease;
+}
+.sv-state.dirty { background: var(--l-mid-bg); color: var(--l-mid); }
+.sv-state.saved { background: var(--l-fast-bg); color: var(--l-fast); }
+
+@media (max-width: 900px) {
+  .savebar-hint { display: none; }
+}
