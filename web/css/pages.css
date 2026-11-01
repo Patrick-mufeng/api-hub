@@ -853,7 +853,9 @@
 .vl-head, .vl-row {
   display: grid;
   /* 首列 1fr 两处必须完全一致，否则表头与行会错位 */
-  grid-template-columns: minmax(0, 1fr) 84px var(--tgt-cols, repeat(4, 96px)) 62px 62px 84px 176px;
+  /* 列模板由 JS 按实际目标数内联写入（见 vault.js），
+     这里只给兜底值，避免未执行 JS 时完全塌掉 */
+  grid-template-columns: minmax(0, 1fr) 84px repeat(4, 96px) 62px 62px 84px 84px 176px;
   align-items: center;
   gap: 10px;
   padding: 0 16px;
@@ -962,10 +964,9 @@
 .vl-c-acts .btn { height: 25px; padding: 0 9px; font-size: 10.5px; }
 
 @media (max-width: 1500px) {
-  .vl-head, .vl-row {
-    grid-template-columns: minmax(180px, 1fr) 72px var(--tgt-cols, repeat(4, 82px)) 56px 56px 72px 158px;
-    gap: 8px; padding: 0 12px;
-  }
+  /* 窄屏只收紧间距与操作列，列结构仍由 --vl-cols 决定，
+     否则目标数一变就又错位 */
+  .vl-head, .vl-row { gap: 8px; padding: 0 12px; }
   .vl-c-acts .btn { padding: 0 7px; }
 }
 

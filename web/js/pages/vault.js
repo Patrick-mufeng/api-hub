@@ -198,8 +198,26 @@ async function refresh(wrap) {
   card.append(head, body, foot);
   wrap.append(card);
 
-  // 列宽变量：目标数变化时同步表头与行
-  card.style.setProperty('--tgt-cols', 'repeat(' + Math.max(targets.length, 1) + ', 96px)');
+  // 目标数会变（用户随时能加目标），列模板必须跟着变。
+  // 直接在容器上算好完整模板，靠继承传给表头与每一行，
+  // 比在 CSS 里写 var(--x, repeat(4,...)) 可靠——后者一旦
+  // 变量没命中就会固定成 4 列，多一个目标就整体错位。
+  const tgtN = Math.max(targets.length, 1);
+  const tpl = [
+    'minmax(0, 1fr)',        // 节点
+    '84px',                  // 协议
+    `repeat(${tgtN}, 96px)`, // N 个目标
+    '62px',                  // 连通
+    '62px',                  // 连胜
+    '84px',                  // 速度
+    '84px',                  // 入库
+    '176px',                 // 操作
+  ].join(' ');
+  // 直接写内联样式：表头与每一行都用同一份模板。
+  // 不用 CSS 变量是因为一旦 var() 未命中，grid 会回退到默认列数，
+  // 多一个目标就整体换行错位——这里宁可显式赋值。
+  head.style.gridTemplateColumns = tpl;
+  card.__tpl = tpl;
 
   function paint() {
     let list = nodes.slice();
@@ -237,7 +255,7 @@ async function refresh(wrap) {
     const slice = list.slice(start, start + pageSize);
 
     const frag = document.createDocumentFragment();
-    for (const n of slice) frag.append(row(n, targets, outN));
+    for (const n of slice) frag.append(row(n, targets, outN, tpl));
     body.append(frag);
 
     // 底部翻页条
@@ -274,7 +292,7 @@ async function refresh(wrap) {
 }
 
 /* ---------------- 列表行 ---------------- */
-function row(n, targets, outN) {
+function row(n, targets, outN, tpl) {
   const pt = n.per_target || {};
   const risky = n.fail_streak > 0;
 
@@ -331,7 +349,9 @@ function row(n, targets, outN) {
       el('button', { class: 'btn sm danger', onclick: () => fav(n.id, 'ban') }, '踢出')),
   ];
 
-  return el('div', { class: 'vl-row' + (risky ? ' risk' : '') }, ...cells);
+  const rowEl = el('div', { class: 'vl-row' + (risky ? ' risk' : '') }, ...cells);
+  if (tpl) rowEl.style.gridTemplateColumns = tpl;
+  return rowEl;
 }
 
 async function fav(id, action) {
