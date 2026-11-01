@@ -871,6 +871,7 @@
   justify-content: flex-end; min-width: 0; overflow: hidden;
 }
 .vl-head .vl-c-conn, .vl-head .vl-c-streak { text-align: right; }
+.vl-head .vl-c-speed { text-align: right; }
 .vl-head .vl-c-time { text-align: right; }
 .vl-head .vl-c-acts { text-align: right; }
 
@@ -946,6 +947,14 @@
 .vl-c-streak b.bad { color: var(--danger); }
 
 /* 入库时间 */
+.vl-c-speed { text-align: right; white-space: nowrap; }
+.vl-c-speed b {
+  font-family: var(--mono); font-size: 10.5px; font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.vl-c-speed b.fast { color: var(--l-fast); }
+.vl-c-speed b.mid { color: var(--l-mid); }
+.vl-c-speed b.slow { color: var(--l-fail); }
 .vl-c-time { text-align: right; font-size: 10.5px; color: var(--ink-4); white-space: nowrap; }
 
 /* 操作 */
@@ -1049,4 +1058,17 @@
   display: flex; align-items: center; gap: 10px;
   margin-top: 12px; padding-top: 11px;
   border-top: 1px dashed var(--border);
+}
+
+
+/* ---- 设置页：子分组标题 ---- */
+.set-sub {
+  font-size: 11px; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--ink-4);
+  margin: 18px 0 6px; padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+.set-sub-hint {
+  font-size: 11px; color: var(--ink-4); line-height: 1.6;
+  margin-bottom: 12px;
 }

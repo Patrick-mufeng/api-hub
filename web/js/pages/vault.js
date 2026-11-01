@@ -160,7 +160,26 @@ async function refresh(wrap) {
     el('div', { class: 'vl-toolbar-l' },
       el('h3', {}, '全部收藏'), countEl),
     el('span', { class: 'spacer' }),
-    search, segWrap));
+    search, segWrap,
+    el('button', {
+      class: 'btn sm', title: '对当前收藏节点做下载测速（约 2MB/节点）',
+      onclick: async (e) => {
+        const b = e.target.closest('button');
+        b.disabled = true;
+        const txt = b.textContent;
+        b.textContent = '测速中…';
+        try {
+          const r = await api('/api/speed/test', { method: 'POST', body: { only_fav: true, size_mb: 2, limit: 40 } });
+          toast(r.msg, 'ok');
+          setTimeout(() => refresh(wrap), 600);
+        } catch (err) {
+          toast(err.message, 'err');
+        } finally {
+          b.disabled = false;
+          b.textContent = txt;
+        }
+      },
+    }, '测速')));
 
   /* ---------------- 列表 ---------------- */
   const card = el('div', { class: 'vl-card anim-in' });
@@ -171,6 +190,7 @@ async function refresh(wrap) {
       targetIcon(t.url, 14), el('span', { class: 'trunc' }, t.name))),
     el('span', { class: 'vl-c-conn' }, '连通'),
     el('span', { class: 'vl-c-streak' }, '连胜'),
+    el('span', { class: 'vl-c-speed' }, '速度'),
     el('span', { class: 'vl-c-time' }, '入库'),
     el('span', { class: 'vl-c-acts' }, '操作'));
   const body = el('div', { class: 'vl-body' });
@@ -289,6 +309,12 @@ function row(n, targets, outN) {
       risky
         ? el('b', { class: 'bad', title: '再 ' + Math.max(0, outN - n.fail_streak) + ' 轮移出' }, '-' + n.fail_streak)
         : el('b', {}, '+' + (n.pass_streak || 0))),
+    el('span', { class: 'vl-c-speed' },
+      n.speed_kbps
+        ? el('b', { class: n.speed_kbps >= 3000 ? 'fast' : n.speed_kbps >= 800 ? 'mid' : 'slow',
+                    title: '最近测速 ' + n.speed_kbps + ' kbps' },
+            n.speed_kbps >= 1000 ? (n.speed_kbps / 1000).toFixed(1) + 'M' : n.speed_kbps + 'K')
+        : el('span', { class: 'faint' }, '—')),
     el('span', { class: 'vl-c-time', title: fmtTime(n.fav_since || n.last_alive_at) },
       fmtAgo(n.last_alive_at || n.fav_since)),
     el('span', { class: 'vl-c-acts' },

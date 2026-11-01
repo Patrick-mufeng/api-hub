@@ -276,3 +276,109 @@
 }
 .kpi.k-accent .k-val { color: var(--accent); }
 @media (max-width: 1280px) { .kpiband { grid-template-columns: repeat(2, 1fr); } }
+
+/* ============================================================
+   移动端适配（<=900px）
+   桌面版是 1920 固定布局，手机上需要收侧栏、单列、横向滚动表格
+   ============================================================ */
+@media (max-width: 900px) {
+  :root {
+    --sidebar-w: 0px;
+    --topbar-h: auto;
+    --page-pad-x: 14px;
+    --page-pad-y: 14px;
+    --gap: 10px;
+  }
+
+  /* 侧栏变抽屉：默认移出屏幕，点汉堡滑出 */
+  .sidebar {
+    position: fixed;
+    left: 0; top: 0; bottom: 0;
+    width: 240px;
+    z-index: 300;
+    transform: translateX(-100%);
+    transition: transform .26s cubic-bezier(.4,0,.2,1);
+    box-shadow: 0 0 40px rgba(20,26,44,.18);
+  }
+  body.nav-open .sidebar { transform: none; }
+  body.nav-open::after {
+    content: "";
+    position: fixed; inset: 0;
+    background: rgba(16,20,32,.42);
+    z-index: 290;
+  }
+
+  /* 顶栏：汉堡 + 标题，操作按钮换行 */
+  .topbar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px var(--page-pad-x) 12px;
+  }
+  .topbar h1.tb-title { font-size: 19px; }
+  .tb-sub { display: none; }
+  .tb-crumb { font-size: 9.5px; }
+  .topbar .sched-chip { order: 3; }
+  .topbar .spacer { display: none; }
+
+  /* 内容区单列 */
+  .kpiband { grid-template-columns: repeat(2, 1fr); }
+  .vl-stats { grid-template-columns: repeat(2, 1fr); }
+  .vl-stat:nth-child(2) { border-right: 0; }
+  .vl-stat:nth-child(1), .vl-stat:nth-child(2) { border-bottom: 1px solid var(--border); }
+  .vx-hero, .vx-grid { grid-template-columns: 1fr; }
+
+  /* 工具栏换行 */
+  .toolbar, .vl-toolbar, .vx-bar { flex-wrap: wrap; gap: 8px; }
+  .vl-search, .vx-search, .toolbar .input { width: 100% !important; }
+  .seg { width: 100%; overflow-x: auto; }
+  .seg button { flex: 1; white-space: nowrap; }
+
+  /* 表格：横向滚动而不是压缩列 */
+  .vl-card { overflow-x: auto; }
+  .vl-head, .vl-row { min-width: 900px; }
+  .vtable { overflow-x: auto; }
+
+  /* 设置页：单列 */
+  .set2 { grid-template-columns: 1fr; }
+  .set2-aside {
+    position: static; flex-direction: row; flex-wrap: wrap;
+    padding: 0; gap: 6px;
+  }
+  .set2-navtitle { display: none; }
+  .set2-navitem {
+    padding: 7px 11px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--r-sm);
+  }
+  .set2-navitem .set2-navtx span { display: none; }
+  .set2-sectx p { display: none; }
+  .savebar { position: static; margin-bottom: 12px; }
+  .savebar-hint { display: none; }
+
+  /* 表单：单列 */
+  .form-row, .form-row3 { grid-template-columns: 1fr; }
+
+  /* 抽屉全屏 */
+  .drawer {
+    width: 100% !important; max-width: 100% !important;
+    border-radius: 0;
+  }
+
+  /* 图表自适应 */
+  .trend-svg { min-width: 0; }
+  .dash { grid-template-columns: 1fr !important; }
+  .dash > .card { grid-column: span 1 !important; }
+}
+
+/* 汉堡按钮：只在移动端显示 */
+.nav-toggle { display: none; }
+@media (max-width: 900px) {
+  .nav-toggle {
+    display: grid; place-items: center;
+    width: 34px; height: 34px; flex: none;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: var(--r-sm);
+    cursor: pointer; color: var(--ink-2);
+  }
+  .nav-toggle:active { background: var(--surface-3); }
+}

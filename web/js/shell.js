@@ -66,6 +66,7 @@ function buildSidebar() {
   for (const [name, label] of items) {
     nav.appendChild(el('a', {
       class: 'nav-item', 'data-nav': name, href: `#/${name}`,
+      onclick: () => document.body.classList.remove('nav-open'),
       html: `${navIcons()[name]}<span>${label}</span><span class="nav-badge" data-badge="${name}" hidden></span>`,
     }));
   }
@@ -145,6 +146,11 @@ function buildTopbar(name, title) {
   const meta = PAGE_META[name] || { sub: '' };
 
   topbar.append(
+    el('button', {
+      class: 'nav-toggle', 'aria-label': '切换菜单',
+      html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+      onclick: () => document.body.classList.toggle('nav-open'),
+    }),
     el('div', { class: 'tb-head' },
       el('div', { class: 'tb-crumb' },
         el('span', { class: 'tb-brand' }, 'API-HUB'),
@@ -196,6 +202,15 @@ export async function go(name) {
   current = { name, page, cleanup: [] };
   await page.render(inner, current);
 }
+
+// 移动端：点击遮罩关闭侧栏抽屉
+document.addEventListener('click', (e) => {
+  if (!document.body.classList.contains('nav-open')) return;
+  const side = document.getElementById('sidebar');
+  if (side && side.contains(e.target)) return;
+  if (e.target.closest('.nav-toggle')) return;
+  document.body.classList.remove('nav-open');
+});
 
 export function start() {
   buildSidebar();

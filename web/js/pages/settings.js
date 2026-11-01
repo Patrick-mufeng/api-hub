@@ -130,7 +130,15 @@ export async function render(host, ctx) {
           field('TG 抓取页数', 'tg_pages', { hint: '每个频道向后翻页数' })),
       row(field('预筛超时（秒）', 'prescreen_timeout', { hint: 'TCP/UDP 端口探测' }),
           field('测试并发', 'test_concurrency', { hint: '矩阵测试的节点级并发，24 约一轮 10 分钟内' })),
-      row(field('单实例 listener 上限', 'listener_batch', { hint: '超过则分多个 mihomo 批次' }), el('span'))));
+      row(field('单实例 listener 上限', 'listener_batch', { hint: '超过则分多个 mihomo 批次' }), el('span')),
+
+      el('div', { class: 'set-sub' }, '时段限制'),
+      el('div', { class: 'set-sub-hint' },
+        '只在指定小时区间内自动跑批，避免白天下载测速占满带宽。手动触发不受限制。'),
+      el('div', { style: { marginBottom: '10px' } },
+        switchField('启用时段限制', 'sched_window_enabled')),
+      row(field('起始小时（0-23）', 'sched_window_start', { hint: '如 2 表示凌晨 2 点开始' }),
+          field('结束小时（0-23）', 'sched_window_end', { hint: '如 6 表示早上 6 点结束；起止可跨零点' }))));
   }
 
   function vaultCard(d) {

@@ -12,7 +12,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import db, engine, notify, scheduler, subs, vault, collect, parser
+from . import db, engine, notify, scheduler, subs, vault, collect, parser, speed
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="subhub v3", docs_url=None, redoc_url=None)
@@ -137,9 +137,11 @@ def list_nodes(alive: str = "", fav: str = "", cc: str = "", type: str = "",
         order = f"{sort_col} {d}"
     # 列表页只取表格需要的列：proxy_json/raw_uri 动辄数 KB，全量拉会到 5MB+
     # 详情抽屉走 /api/nodes/{id}，那里才带完整配置
-    NODE_LIST_COLS = ("id,fp,name,type,server,port,cc,alive,best_latency,per_target,"
-                      "fav_status,fav_reason,fav_since,pass_streak,fail_streak,"
-                      "last_checked,last_alive_at,last_seen,first_seen,last_error")
+    NODE_LIST_COLS = (
+    "id,fp,name,type,server,port,cc,alive,best_latency,per_target,"
+    "fav_status,fav_reason,fav_since,pass_streak,fail_streak,"
+    "last_checked,last_alive_at,last_seen,first_seen,last_error,"
+    "speed_kbps,speed_ts")
     with db.conn() as c:
         nodes = [dict(r) for r in c.execute(
             f"SELECT {NODE_LIST_COLS} FROM nodes {w} ORDER BY {order}, id LIMIT 20000", args)]
@@ -465,6 +467,23 @@ def run_now():
 
 
 # ---------------- 目标网站 ----------------
+@app.post("/api/speed/test")
+async def speed_test(req: Request):
+    """对收藏节点（或指定节点）做下载测速，返回吞吐 kbps"""
+    b = await req.json()
+    ids = b.get("ids") or None
+    only_fav = bool(b.get("only_fav", not ids))
+    size_mb = float(b.get("size_mb") or 2)
+    limit = int(b.get("limit") or 40)
+    try:
+        r = speed.run_speed_test(ids=ids, only_fav=only_fav, size_mb=size_mb, limit=limit)
+    except Exception as e:
+        raise HTTPException(500, f"测速失败：{e}")
+    if not r.get("ok"):
+        raise HTTPException(400, r.get("msg") or "测速失败")
+    return r
+
+
 @app.get("/api/meta")
 def meta():
     """前端筛选/导出的枚举值：协议、国家、格式清单"""

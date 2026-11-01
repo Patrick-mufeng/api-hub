@@ -142,6 +142,10 @@ CREATE TABLE IF NOT EXISTS settings (
 # 全部可在设置页修改的参数及默认值
 DEFAULT_SETTINGS = {
     "run_interval_min": 60,
+    # 时段限制：只在指定小时区间内自动跑批（避开白天占带宽）
+    "sched_window_enabled": 0,
+    "sched_window_start": 2,
+    "sched_window_end": 6,
     "prescreen_timeout": 3.0,
     "test_concurrency": 40,
     "listener_batch": 800,
