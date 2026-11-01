@@ -100,37 +100,55 @@ include/exclude 正则）；链接含 token，泄露后到设置页一键重建�
 
 ```
 subhub/
-├── app/
-│   ├── db.py          # schema / 设置默认值
-│   ├── parser.py      # URI/YAML 解析、严格校验、to_link（v2 验证过的实现）
-│   ├── collect.py     # TG / 订阅源抓取、IP 地理定位
-│   ├── mihomo.py      # 临时 mihomo 运行器：N 节点 → N 独立监听端口
-│   ├── engine.py      # 采集→预筛→矩阵测试→入库→收藏→告警 主流程
-│   ├── vault.py       # 收藏引擎：严进宽出 + 手动 lock/ban
-│   ├── subs.py        # 订阅渲染：clash/v2ray 双格式 + 过滤
-│   ├── scheduler.py   # 定时调度、手动触发、启动恢复
-│   ├── notify.py      # Webhook 投递（HMAC 签名/重试/冷却，v2 实现）
-│   └── server.py      # FastAPI 路由 + 静态资源
-├── web/               # 前端（原生 ES Modules + GSAP，无构建步骤）
-│   ├── css/           # tokens / base / layout / components / pages
-│   └── js/
-│       ├── core.js    # DOM 工具、API、格式化
-│       ├── charts.js  # SVG 图表
-│       ├── vtable.js  # 虚拟滚动表格
-│       ├── ui.js      # 抽屉/弹窗/Toast/复制框
-│       ├── motion.js  # GSAP 克制动效（含降级看门狗）
-│       ├── shell.js   # 路由、侧栏、调度状态轮询
-│       └── pages/     # home / nodes / vault / logs / settings
-├── bin/mihomo.exe
-├── data/              # subhub.db + 缓存 + backups/
-├── references/        # 调研参考项目（gitignore，见 references/README.md）
-├── docs/v3-需求文档.md
-└── start.bat / stop.bat / run_server.py
+├── app/                     # 后端（FastAPI）
+│   ├── db.py                # schema / 设置默认值
+│   ├── parser.py            # URI/YAML 解析、严格校验
+│   ├── collect.py           # TG / 订阅源抓取、IP 地理定位
+│   ├── mihomo.py            # mihomo 运行器：N 节点 → N 独立监听端口
+│   ├── engine.py            # 采集→预筛→矩阵测试→入库→收藏→告警 主流程
+│   ├── vault.py             # 收藏引擎：严进宽出 + 手动 lock/ban
+│   ├── subs.py              # 订阅渲染：clash/v2ray 双格式 + 过滤
+│   ├── scheduler.py         # 定时调度、手动触发、启动恢复
+│   ├── notify.py            # Webhook 投递
+│   └── server.py            # 路由 + 静态资源
+│
+├── web/                     # 前端（原生 ES Modules + GSAP，无构建）
+│   ├── index.html
+│   ├── css/                 # tokens / base / layout / components / pages
+│   ├── js/
+│   │   ├── core.js          # DOM 工具、API、格式化
+│   │   ├── charts.js        # SVG 图表
+│   │   ├── vtable.js        # 虚拟滚动表格
+│   │   ├── ui.js            # 抽屉/弹窗/Toast/复制框
+│   │   ├── motion.js        # GSAP 克制动效（含降级看门狗）
+│   │   ├── shell.js         # 路由、侧栏、调度轮询
+│   │   └── pages/           # home / nodes / vault / logs / settings
+│   └── assets/              # 字体 + gsap
+│
+├── bin/mihomo.exe           # 测活引擎（58.5 MB，随仓库提供）
+├── data/                    # subhub.db + 缓存（gitignore）
+│   ├── subhub.db
+│   ├── geo_cache.json / ip_cache.json
+│   └── logs/
+│
+├── docs/
+│   ├── v3-需求文档.md        # 当前版本需求
+│   └── archive/             # v2 及更早的存档文档
+│       ├── PRD.md
+│       ├── DESIGN.md
+│       └── README-v1.md
+│
+├── requirements.txt
+├── run_server.py
+└── start.bat / stop.bat
 ```
+
+> `web/demos/`、`references/` 是开发期产物（界面方案评审 demo、调研参考项目），
+> 已从版本库移除并清理。
 
 ## 与 v2 的差异
 
 v2 的五维评分体系（延迟/速度/稳定性/解锁/纯净度 + 置信度）已被摒弃：
 评分是黑盒，用户只关心「这个节点能不能打开我在意的网站、多快」。
 v3 用节点×目标网站的**连通性矩阵**直接回答这个问题，并以此驱动收藏与订阅。
-v2 完整代码保留在 git 历史（fcd4d0a…b819665）。
+v2 完整代码保留在 git 历史（fcd4d0a…b819665），文档见 `docs/archive/`。

@@ -17,14 +17,15 @@ export async function render(host, ctx) {
   host.append(grid, saveBar(draft));
   enter(host);
 
+  // 分区排布：调度/收藏/数据 一行；目标/来源 一行；订阅/告警 一行
   grid.append(
     schedCard(draft),
-    targetsCard(targets),
     vaultCard(draft),
+    dataCard(draft),
+    targetsCard(targets),
     sourcesCard(sources),
     subsCard(subs),
     alertsCard(draft),
-    dataCard(draft),
   );
 
   function field(lab, key, { type = 'number', hint = '', width } = {}) {
@@ -172,10 +173,11 @@ export async function render(host, ctx) {
 
   function sourcesCard(sources) {
     const body = el('div', { class: 'card-body' });
+    const listBox = el('div', { class: 'set-scroll' });
     const redraw = () => {
-      body.innerHTML = '';
+      listBox.innerHTML = '';
       for (const s of sources) {
-        body.append(el('div', { class: 'src-row' },
+        listBox.append(el('div', { class: 'src-row' },
           el('label', { class: 'switch' },
             el('input', {
               type: 'checkbox', checked: !!s.enabled,
@@ -226,6 +228,7 @@ export async function render(host, ctx) {
     };
     let kindSel, valInp;
     redraw();
+    body.prepend(listBox);
     return card('采集来源', body);
   }
 

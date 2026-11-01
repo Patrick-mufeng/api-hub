@@ -145,10 +145,12 @@ export async function go(name) {
   document.querySelectorAll('.drawer-mask, .drawer, .modal-mask').forEach(n => n.remove());
   const host = document.getElementById('page');
   host.innerHTML = '';
+  host.classList.toggle('is-dash', !!page.dash);
+  host.classList.toggle('is-fill', !!page.fill);
   document.querySelectorAll('.nav-item').forEach(a =>
     a.classList.toggle('active', a.dataset.nav === name));
   buildTopbar(page.title);
-  const inner = el('div', { class: 'page-inner' });
+  const inner = el('div', { class: 'page-inner' + (page.dash ? ' dash-inner' : '') });
   host.appendChild(inner);
   current = { name, page, cleanup: [] };
   await page.render(inner, current);

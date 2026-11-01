@@ -61,13 +61,24 @@ def overview():
                FROM nodes WHERE alive=1 AND best_latency IS NOT NULL GROUP BY bucket""")]
         targets = [dict(r) for r in c.execute(
             "SELECT id,name,url,enabled,timeout_s FROM targets ORDER BY sort,id")]
-        # 每目标可用率（基于最近一轮 node_checks）
+        # 每目标连通率：两种口径
+        #   rate       —— 最近一轮该目标 ok / 全轮实测数（含死节点，全网成功率）
+        #   alive_rate —— 存活节点中该目标 ok 的比例（我能不能用）
         last_rid = last["id"] if last else 0
         rates = {r["target_id"]: r["rate"] for r in c.execute(
             """SELECT target_id, ROUND(100.0*SUM(ok)/COUNT(*),1) rate FROM node_checks
                WHERE round_id=? GROUP BY target_id""", (last_rid,))}
+        alive_rates = {}
+        for t in targets:
+            row = c.execute(
+                """SELECT SUM(CASE WHEN json_extract(per_target,'$.'||?||'.ok')=1
+                                   THEN 1 ELSE 0 END) ok, COUNT(*) total
+                   FROM nodes WHERE alive=1 AND per_target<>''""",
+                (str(t["id"]),)).fetchone()
+            alive_rates[t["id"]] = round(100.0 * (row["ok"] or 0) / row["total"], 1) if row["total"] else None
         for t in targets:
             t["rate"] = rates.get(t["id"])
+            t["alive_rate"] = alive_rates.get(t["id"])
         funnel = {k: last_round[k] if last_round else 0
                   for k in ("raw", "uniq", "prescreen", "tested", "usable")}
         alerts = [dict(r) for r in c.execute(
@@ -115,9 +126,14 @@ def list_nodes(alive: str = "", fav: str = "", cc: str = "", type: str = "",
         order = f"best_latency IS NULL, best_latency {d}"
     else:
         order = f"{sort_col} {d}"
+    # 列表页只取表格需要的列：proxy_json/raw_uri 动辄数 KB，全量拉会到 5MB+
+    # 详情抽屉走 /api/nodes/{id}，那里才带完整配置
+    NODE_LIST_COLS = ("id,fp,name,type,server,port,cc,alive,best_latency,per_target,"
+                      "fav_status,fav_reason,fav_since,pass_streak,fail_streak,"
+                      "last_checked,last_alive_at,last_seen,first_seen,last_error")
     with db.conn() as c:
         nodes = [dict(r) for r in c.execute(
-            f"SELECT * FROM nodes {w} ORDER BY {order}, id LIMIT 20000", args)]
+            f"SELECT {NODE_LIST_COLS} FROM nodes {w} ORDER BY {order}, id LIMIT 20000", args)]
         types = [r["type"] for r in c.execute("SELECT DISTINCT type FROM nodes ORDER BY type")]
         ccs = [r["cc"] for r in c.execute(
             "SELECT DISTINCT cc FROM nodes WHERE cc<>'' ORDER BY cc")]

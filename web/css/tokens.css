@@ -1,55 +1,91 @@
-/* ============ subhub · 测深仪设计系统 ============
-   冷灰纸面 + 群青信号蓝；Space Grotesk 大数字是唯一主角；
-   延迟色阶（绿/琥珀/橙/红）是品牌色带，贯穿表格、图表与状态。 */
+/* ============ subhub · 柔光 Soft SaaS 设计系统 ============
+   冷调浅色画布 + 纯白圆角数据面 + 紫色主信号 + 双层柔影。
+   三层 token：primitive → semantic → component。
+   变量名保持不变，保证既有页面与组件样式无改动地继承新皮肤。 */
 :root {
-  /* 画布与表面 */
-  --bg: #EEEFF3;
+  /* ---------- primitive ---------- */
+  --p-violet-600: #5A48BC;
+  --p-violet-500: #6D5BD0;
+  --p-violet-400: #8B7BE8;
+  --p-violet-300: #B4A8F0;
+  --p-violet-100: #E4DFFA;
+  --p-violet-050: #F1EEFC;
+  --p-blue-400: #78C0F0;
+  --p-blue-500: #4E8FD8;
+  --p-pink-400: #E87A8A;
+  --p-orange-400: #F5A93E;
+  --p-mint-400: #48C4B4;
+  --p-slate-900: #1B1F2E;
+  --p-slate-700: #454B5E;
+  --p-slate-500: #7C849A;
+  --p-slate-300: #C3C9D6;
+  --p-white: #FFFFFF;
+
+  /* ---------- semantic：画布与表面 ---------- */
+  --bg: #F4F7FC;              /* 冷调浅蓝画布 */
   --surface: #FFFFFF;
-  --surface-2: #F6F7F9;
-  --surface-3: #ECEDF1;
-  --border: #D9DCE3;
-  --border-strong: #C2C7D1;
+  --surface-2: #FAFBFE;
+  --surface-3: #F1F3F9;
+  --border: #E9EDF5;
+  --border-strong: #DDE2ED;
 
-  /* 墨色 */
-  --ink: #101014;
-  --ink-2: #4E545E;
-  --ink-3: #8F95A1;
+  /* ---------- semantic：墨色 ---------- */
+  --ink: #1B1F2E;
+  --ink-2: #5A6076;
+  --ink-3: #8B92A6;
+  --ink-4: #A8AEBD;
 
-  /* 信号色：群青 */
-  --accent: #0B4DE3;
-  --accent-hover: #0838B0;
-  --accent-soft: #E9EEFC;
-  --accent-border: #BFCDF6;
+  /* ---------- semantic：主信号（紫） ---------- */
+  --accent: #6D5BD0;
+  --accent-hover: #5A48BC;
+  --accent-soft: #F1EEFC;
+  --accent-border: #D5CDF8;
+  --accent-grad: linear-gradient(135deg, #8B7BE8 0%, #6D5BD0 100%);
 
-  /* 延迟色阶：<400 绿 / 400-800 琥珀 / 800-1500 橙 / 超时红 / 未测灰 */
-  --l-fast: #00915F;   --l-fast-bg: #DFF5EB;
-  --l-mid: #B57A00;    --l-mid-bg: #FCF1D8;
-  --l-slow: #E05A10;   --l-slow-bg: #FDEADF;
-  --l-fail: #DE3B3B;   --l-fail-bg: #FBE5E5;
-  --l-na: #8F95A1;     --l-na-bg: #E8EAEF;
+  /* ---------- semantic：数据色带 ---------- */
+  --c-1: #6D5BD0;   /* 主紫 */
+  --c-2: #78C0F0;   /* 天蓝 */
+  --c-3: #E87A8A;   /* 玫粉 */
+  --c-4: #F5A93E;   /* 琥珀 */
+  --c-5: #48C4B4;   /* 薄荷 */
 
-  /* 状态 */
-  --ok: #00915F;
-  --warn: #B57A00;
-  --danger: #DE3B3B;
+  /* ---------- semantic：延迟色阶（柔化版，保留语义） ---------- */
+  --l-fast: #2E9E6B;   --l-fast-bg: #E8F6EF;
+  --l-mid:  #B98A16;   --l-mid-bg:  #FDF3E0;
+  --l-slow: #D97420;   --l-slow-bg: #FDEDE1;
+  --l-fail: #D8566A;   --l-fail-bg: #FCECEF;
+  --l-na:   #A8AEBD;   --l-na-bg:   #F2F4F8;
 
-  /* 几何：数据面近乎直角，控件 3px */
-  --r-xs: 2px;
-  --r-sm: 3px;
-  --r-md: 6px;
-  --r-lg: 8px;
+  /* ---------- semantic：状态 ---------- */
+  --ok: #2E9E6B;
+  --warn: #B98A16;
+  --danger: #D8566A;
+  --info: #4E8FD8;
 
-  /* 阴影只给浮层 */
-  --shadow-2: 0 2px 8px rgba(16, 16, 20, .07);
-  --shadow-3: 0 16px 48px rgba(16, 16, 20, .16);
+  /* ---------- component：几何 ---------- */
+  --r-xs: 8px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-xl: 22px;
+  --r-pill: 999px;
 
-  /* 字体：Space Grotesk 只用于大数字与品牌 */
-  --font: "Inter", -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
-  --display: "Space Grotesk", "Inter", sans-serif;
+  /* ---------- component：柔影（只给浮层加重的） ---------- */
+  --shadow-1: 0 2px 10px rgba(86, 98, 142, .045), 0 1px 2px rgba(86, 98, 142, .03);
+  --shadow-2: 0 4px 20px rgba(86, 98, 142, .07), 0 1px 3px rgba(86, 98, 142, .04);
+  --shadow-3: 0 16px 48px rgba(66, 78, 120, .18);
+  --shadow-accent: 0 8px 20px rgba(109, 91, 208, .28);
+
+  /* ---------- component：字体 ---------- */
+  --font: "Inter", -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --display: "Inter", -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
 
-  /* 布局：1920 宽度用满 */
-  --sidebar-w: 228px;
-  --topbar-h: 58px;
-  --content-max: 1760px;
+  /* ---------- component：布局（1920 宽用满） ---------- */
+  --sidebar-w: 236px;
+  --topbar-h: 66px;
+  --page-pad-x: 28px;
+  --page-pad-y: 22px;
+  --gap: 16px;
+  --content-max: none;
 }

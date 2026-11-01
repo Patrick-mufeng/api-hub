@@ -26,10 +26,12 @@ export class VTable {
     this.body.append(this.spacer, this.window);
     this.root.append(this.head, this.body);
 
+    // 真正滚动的是 .vtable 根节点（CSS overflow:auto）——
+    // 之前监听 body 导致 scrollTop 恒为 0，全量渲染 4800 行直接卡死
     this._onScroll = this._onScroll.bind(this);
-    this.body.addEventListener('scroll', this._onScroll, { passive: true });
+    this.root.addEventListener('scroll', this._onScroll, { passive: true });
     this._resize = () => this.paint();
-    new ResizeObserver(this._resize).observe(this.body);
+    new ResizeObserver(this._resize).observe(this.root);
   }
 
   _buildHead() {
@@ -72,8 +74,8 @@ export class VTable {
   _onScroll() { this.paint(); }
 
   paint() {
-    const h = this.body.clientHeight || 400;
-    const start = Math.max(0, Math.floor(this.body.scrollTop / this.rowH) - 6);
+    const h = this.root.clientHeight || 400;
+    const start = Math.max(0, Math.floor(this.root.scrollTop / this.rowH) - 6);
     const count = Math.ceil(h / this.rowH) + 12;
     const end = Math.min(this.rows.length, start + count);
     const w = this.window;
@@ -104,6 +106,6 @@ export class VTable {
   }
 
   destroy() {
-    this.body.removeEventListener('scroll', this._onScroll);
+    this.root.removeEventListener('scroll', this._onScroll);
   }
 }

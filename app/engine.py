@@ -220,7 +220,8 @@ def _run_round_body(ctx: Ctx, cfg: dict, round_id: int):
                      json.dumps(p, ensure_ascii=False),
                      0, time.time(), time.time()))
                 fresh_ids.add(cur.lastrowid)
-            for fp, _u, _p in uniq.items():
+            # uniq 的 value 是 (uri, proxy) 二元组，这里只遍历 key
+            for fp in uniq:
                 if fp in existing:
                     c.execute("UPDATE nodes SET last_seen=? WHERE id=?", (time.time(), existing[fp]))
             c.commit()

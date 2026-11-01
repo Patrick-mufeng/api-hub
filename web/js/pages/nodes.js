@@ -4,16 +4,17 @@ import { VTable } from '../vtable.js';
 import { drawer, toast } from '../ui.js';
 
 export const title = '节点池';
+export const fill = true;   // 表格内部滚动
 
 const state = { sort: { key: 'best', dir: 'asc' }, selected: new Set(), data: null };
 const testing = new Map();   // node_id -> true（手动单测中）
 
 export async function render(host, ctx) {
-  const card = el('div', { class: 'card anim-in' });
+  const card = el('div', { class: 'card flush-card anim-in', style: { flex: '1', minHeight: '0' } });
   host.append(card);
   const toolbar = el('div', { class: 'toolbar' });
   card.append(toolbar);
-  const tableWrap = el('div', { style: { height: 'calc(100vh - 200px)', minHeight: '380px', display: 'flex' } });
+  const tableWrap = el('div', { class: 'table-fill' });
   card.append(tableWrap);
 
   let vt = null;

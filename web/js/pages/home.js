@@ -1,66 +1,69 @@
-// ============ 主页：站点情况 / 图表 / 订阅指引 ============
-import { $, api, el, fmtDur, fmtTime, targetIcon } from '../core.js';
-import { distBar, hbar, lineChart } from '../charts.js';
+// ============ 主页：一屏仪表盘（1920×1080 不滚动） ============
+import { api, el, fmtDur, fmtTime, targetIcon } from '../core.js';
 import { copyBox } from '../ui.js';
 import { countUp, enter } from '../motion.js';
 import { onTick } from '../shell.js';
 
-const LAT_COLORS = ['#00915F', '#5CA86B', '#B57A00', '#E05A10', '#DE3B3B'];
+const NS = 'http://www.w3.org/2000/svg';
+const PALETTE = ['#6D5BD0', '#78C0F0', '#E87A8A', '#F5A93E', '#48C4B4'];
 
 export const title = '主页';
+export const dash = true;   // 一屏铺满，不滚动
 
 export async function render(host, ctx) {
-  let o;
-  try { o = await api('/api/overview'); }
-  catch (e) { host.append(el('div', { class: 'empty' }, '加载失败：', e.message)); return; }
-  const subsData = await api('/api/subs').catch(() => ({ subs: [] }));
+  let o, subsData;
+  try {
+    [o, subsData] = await Promise.all([
+      api('/api/overview'),
+      api('/api/subs').catch(() => ({ subs: [] })),
+    ]);
+  } catch (e) {
+    host.append(el('div', { class: 'empty' }, '加载失败：', e.message));
+    return;
+  }
 
-  host.append(
-    alertsStrip(o.alerts),
+  const page = el('div', { class: 'dash-page' });
+  host.append(page);
+
+  page.append(
     kpiBand(o),
-    el('div', { class: 'grid grid-32', style: { marginTop: '16px' } },
-      trendCard(o), funnelCard(o)),
-    el('div', { class: 'grid grid-2', style: { marginTop: '16px' } },
-      distCard(o), targetsCard(o)),
-    el('div', { class: 'grid grid-32', style: { marginTop: '16px' } },
-      subsCard(subsData), guideCard()),
+    el('div', { class: 'dash' },
+      trendCard(o),
+      donutCard(o),
+      funnelCard(o),
+      latencyCard(o),
+      eventsCard(o),
+      subsCard(subsData),
+    ),
   );
-  enter(host);
+  enter(page);
+  paintCharts(page);
 
   const off = onTick(async () => {
     const st = await api('/api/run/status').catch(() => null);
     if (st && st.running) {
       const fresh = await api('/api/overview').catch(() => null);
       if (!fresh) return;
-      host.innerHTML = '';
-      render(host, ctx);
+      page.innerHTML = '';
+      await render(host, ctx);
     }
   });
   ctx.cleanup.push(off);
 }
 
-function alertsStrip(alerts) {
-  if (!alerts || !alerts.length) return el('span');
-  return el('div', { class: 'anim-in' },
-    alerts.slice(0, 3).map(a =>
-      el('div', { class: `alert-strip ${a.level}` },
-        el('span', {}, a.level === 'critical' ? '⬤' : '▲'),
-        el('span', { class: 'strong' }, a.title),
-        el('span', { class: 'a-time' }, fmtTime(a.ts)))));
-}
-
+/* ---------------- KPI ---------------- */
 function kpiBand(o) {
   const k = o.kpi;
   const defs = [
-    ['节点总量', k.nodes_total, `${o.funnel.uniq || 0} 个在册`, false],
-    ['本轮可用', k.alive, '全部目标实测连通', true],
+    ['节点总量', k.nodes_total, (o.funnel.uniq || 0).toLocaleString() + ' 个在册', false],
+    ['本轮可用', k.alive, '四目标实测连通', true],
     ['收藏节点', k.vault, '自动收藏 + 手动锁定', false],
     ['距下次测试', null, '到点自动执行', false],
   ];
   const band = el('div', { class: 'kpiband anim-in' });
   defs.forEach(([lab, val, sub, accent], i) => {
     const valEl = el('div', { class: 'k-val display' }, i === 3 ? fmtDur(o.next_run_in) : '0');
-    band.appendChild(el('div', { class: `kpi${accent ? ' k-accent' : ''}` },
+    band.appendChild(el('div', { class: 'kpi' + (accent ? ' k-accent' : '') },
       el('i', { class: 'k-tick' }),
       el('div', { class: 'k-lab' }, lab),
       valEl,
@@ -78,105 +81,246 @@ function kpiBand(o) {
   return band;
 }
 
+/* ---------------- 卡片骨架 ---------------- */
+function cardHead(titleTxt, subTxt, extra) {
+  return el('div', { class: 'card-head' },
+    el('h3', {}, titleTxt),
+    subTxt ? el('span', { class: 'sub' }, subTxt) : null,
+    el('span', { class: 'spacer' }),
+    extra || null);
+}
+
+const moreDots = () => el('span', { class: 'more', html:
+  '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">' +
+  '<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>' });
+
+/* ---------------- 1. 可用趋势 ---------------- */
 function trendCard(o) {
   const data = (o.trend || []).map(r => ({ x: r.started, y: r.usable }));
-  return el('div', { class: 'card anim-in' },
-    el('div', { class: 'card-head' }, el('h3', {}, '可用节点趋势'),
-      el('span', { class: 'sub' }, '近 56 轮')),
-    el('div', { class: 'card-body' }, lineChart(data, { h: 208 })));
+  const body = el('div', { class: 'card-body' },
+    el('div', { class: 'chart-fill' }, el('div', { class: 'chart-host', 'data-chart': 'trend' })));
+  const card = el('div', { class: 'card c5 anim-in' },
+    cardHead('可用节点趋势', '近 ' + data.length + ' 轮', moreDots()),
+    body);
+  card._trendData = data;
+  return card;
 }
 
+/* ---------------- 2. 目标连通率环形 ---------------- */
+function donutCard(o) {
+  const ts = o.targets || [];
+  // 用「存活节点内」口径：回答"我这轮能不能用"，而不是全网成功率
+  const pcts = ts.map(t => (t.alive_rate != null ? t.alive_rate : t.rate) || 0);
+  const overall = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0;
+
+  const stats = el('div', { class: 'stat-list' });
+  ts.forEach((t, i) => {
+    const c = PALETTE[i % PALETTE.length];
+    const raw = t.alive_rate != null ? t.alive_rate : t.rate;
+    const pct = raw == null ? 0 : Math.round(raw);
+    stats.append(el('div', { class: 'stat-row' },
+      el('span', { class: 'stat-ic', style: { background: c + '1F', color: c } },
+        el('span', { html: targetIcon(t.url, 15).outerHTML })),
+      el('span', { class: 'stat-tx' },
+        el('b', {}, pct + '%'),
+        el('span', {}, t.name)),
+      el('span', { class: 'stat-bar' }, el('i', { style: { width: pct + '%', background: c } }))));
+  });
+
+  return el('div', { class: 'card c3 anim-in' },
+    cardHead('目标连通率', '存活节点内'),
+    el('div', { class: 'card-body donut-body' },
+      el('div', { class: 'donut' },
+        el('div', { class: 'donut-ring', 'data-chart': 'donut', 'data-pct': overall }),
+        el('div', { class: 'donut-mid' },
+          el('b', {}, overall + '%'),
+          el('span', {}, '综合连通'))),
+      stats));
+}
+
+/* ---------------- 3. 本轮漏斗 ---------------- */
 function funnelCard(o) {
   const f = o.funnel || {};
-  const steps = [['raw', '采集'], ['uniq', '去重'], ['prescreen', '预筛'], ['tested', '实测'], ['usable', '可用']];
-  const flow = el('div', { class: 'funnel', style: { marginTop: '6px' } });
-  steps.forEach(([k, lab], i) => {
-    flow.append(el('div', { class: 'f-step' },
-      el('div', { class: 'f-num num' }, (f[k] ?? 0).toLocaleString()),
-      el('div', { class: 'f-lab' }, lab)));
-    if (i < steps.length - 1) flow.append(el('div', { class: 'f-arrow' }, '›'));
+  const steps = [
+    ['采集', f.raw || 0, PALETTE[0]],
+    ['去重', f.uniq || 0, PALETTE[0]],
+    ['预筛', f.prescreen || 0, PALETTE[0]],
+    ['实测', f.tested || 0, PALETTE[0]],
+    ['可用', f.usable || 0, PALETTE[2]],
+  ];
+  const max = steps[0][1] || 1;
+  const body = el('div', { class: 'card-body funnel-body' });
+  steps.forEach(([lab, v, c]) => {
+    const pctW = Math.max(2, Math.round(v / max * 100));
+    body.append(el('div', { class: 'fn-row' },
+      el('span', { class: 'fn-lab' }, lab),
+      el('span', { class: 'fn-track' }, el('i', { 'data-w': pctW, style: { background: c } })),
+      el('span', { class: 'fn-val' }, v.toLocaleString())));
   });
-  const last = o.last_round;
-  return el('div', { class: 'card anim-in' },
-    el('div', { class: 'card-head' }, el('h3', {}, '最近一轮'),
-      el('span', { class: 'sub' }, last ? `${fmtTime(last.started)} · ${last.trigger === 'manual' ? '手动' : '调度'}` : '尚无轮次')),
-    el('div', { class: 'card-body' }, flow,
-      last && last.error ? el('div', { class: 'xsmall', style: { color: 'var(--danger)', marginTop: '8px' } }, last.error) : null));
+  return el('div', { class: 'card c4 anim-in' },
+    cardHead('本轮漏斗', '采集 → 可用'),
+    body);
 }
 
-function distCard(o) {
-  const buckets = [['0-200', '＜200ms'], ['200-400', '200-400'], ['400-800', '400-800'], ['800-1500', '800-1500'], ['1500+', '＞1500']];
+/* ---------------- 4. 延迟分布 ---------------- */
+function latencyCard(o) {
   const map = Object.fromEntries((o.lat_hist || []).map(r => [r.bucket, r.n]));
-  const data = buckets.map(([k, lab], i) => ({ label: lab, n: map[k] || 0, color: LAT_COLORS[i] }));
-  const alive = o.kpi.alive || 0;
-  return el('div', { class: 'card anim-in' },
-    el('div', { class: 'card-head' }, el('h3', {}, '延迟分布'),
-      el('span', { class: 'sub' }, `${alive} 个可用节点`)),
-    el('div', { class: 'card-body' },
-      distBar(data),
-      el('div', { class: 'chart-legend', style: { marginTop: '12px' } },
-        data.map((d, i) => el('span', {}, el('i', { style: { background: LAT_COLORS[i] } }), `${d.label} ${d.n}`)))));
-}
-
-function targetsCard(o) {
-  const body = el('div', { class: 'card-body' });
-  const ts = o.targets || [];
-  if (!ts.length) body.append(el('div', { class: 'empty' }, '尚未配置目标网站'));
-  ts.forEach((t) => {
-    const bar = el('div', { class: 'bar' }, el('i', { style: { width: '0%' } }));
-    body.append(el('div', { class: 'tgt-rate', style: { padding: '5px 0' } },
-      el('span', { class: 't-name' },
-        targetIcon(t.url, 18),
-        el('span', { class: 't-label' }, t.name)),
-      bar,
-      el('span', { class: 'pct' }, t.rate == null ? '未测' : `${t.rate}%`)));
-    // 宽度动画：下一帧撑到目标值
-    requestAnimationFrame(() => {
-      bar.firstChild.style.width = `${Math.max(0, Math.min(100, t.rate || 0))}%`;
-      bar.firstChild.style.background = (t.rate || 0) >= 50 ? 'var(--l-fast)'
-        : (t.rate || 0) >= 20 ? 'var(--l-mid)' : 'var(--l-slow)';
-    });
+  const buckets = [
+    ['0-200', '<200'], ['200-400', '200-400'], ['400-800', '400-800'],
+    ['800-1500', '800-1.5k'], ['1500+', '>1.5k'],
+  ];
+  const data = buckets.map(([k, lab], i) => ({ lab, n: map[k] || 0, c: PALETTE[Math.min(i, PALETTE.length - 1)] }));
+  const max = Math.max(1, ...data.map(d => d.n));
+  const bars = el('div', { class: 'lbars' });
+  data.forEach((d, i) => {
+    const h = Math.max(3, Math.round(d.n / max * 100));
+    bars.append(el('div', { class: 'lbars-col' + (d.n === max ? ' hi' : '') },
+      el('div', { class: 'lbars-bar', 'data-h': h, style: { background: d.n === max ? 'linear-gradient(180deg,#8B7BE8,#6D5BD0)' : 'linear-gradient(180deg,#DDE4F2,#C7D2E7)' } }),
+      el('span', {}, d.lab)));
   });
-  return el('div', { class: 'card anim-in' },
-    el('div', { class: 'card-head' }, el('h3', {}, '目标网站连通率'),
-      el('span', { class: 'sub' }, '基于最近一轮'),
-      el('span', { class: 'spacer' }),
-      el('a', { class: 'small', href: '#/settings' }, '管理目标 →')),
-    body);
+  return el('div', { class: 'card c4 anim-in' },
+    cardHead('延迟分布', (o.kpi.alive || 0) + ' 个存活节点', moreDots()),
+    el('div', { class: 'card-body' }, bars,
+      el('div', { class: 'mini-legend' },
+        el('span', {}, el('i', { style: { background: '#6D5BD0' } }), '数量最多的档位'),
+        el('span', {}, el('i', { style: { background: '#C7D2E7' } }), '其他档位'))));
 }
 
-function subsCard(subsData) {
-  const body = el('div', { class: 'card-body sub-card' });
-  const desc = {
-    realtime: ['实时订阅', '本轮全部连通节点，按延迟升序'],
-    vault: ['收藏订阅', '收藏库中当前连通的稳定节点'],
-  };
-  for (const s of subsData.subs || []) {
-    const [name, d] = desc[s.kind] || [s.kind, ''];
-    const url = `${location.origin}/sub/${s.token}`;
-    body.append(
-      el('div', {},
-        el('div', { class: 'sub-name' },
-          el('span', { class: `badge ${s.kind === 'vault' ? 'b-green' : 'b-blue'}` }, name),
-          el('span', { class: 'sub faint' }, d),
-          el('span', { class: 'spacer' }),
-          el('span', { class: 'xsmall faint mono' }, s.format === 'clash' ? 'Clash YAML · 2h 更新' : 'V2Ray base64 · 2h 更新')),
-        copyBox(url)));
+/* ---------------- 5. 事件流 ---------------- */
+function eventsCard(o) {
+  const rows = el('div', { class: 'evlist' });
+  const dotC = { info: '#78C0F0', warn: '#F5A93E', critical: '#E87A8A', vault: '#6D5BD0' };
+  const tagC = { info: ['info', '事件'], warn: ['warn', '告警'], critical: ['critical', '错误'], vault: ['vault', '收藏'] };
+  (o.alerts && o.alerts.length ? o.alerts.map(a => ({
+    ts: a.ts, level: a.level, title: a.title,
+  })) : []).forEach(a => {
+    const [cls, lab] = tagC[a.level] || tagC.info;
+    rows.append(el('div', { class: 'ev' },
+      el('span', { class: 'ev-t' }, fmtTime(a.ts)),
+      el('span', { class: 'ev-dot', style: { background: dotC[a.level] || dotC.info } }),
+      el('span', { class: 'ev-m' }, a.title),
+      el('span', { class: 'ev-tag ' + cls }, lab)));
+  });
+  if (!rows.children.length) {
+    rows.append(el('div', { class: 'ev empty-mini' }, '当前没有告警，一切正常'));
   }
-  return el('div', { class: 'card anim-in' },
-    el('div', { class: 'card-head' }, el('h3', {}, '订阅链接'),
-      el('span', { class: 'spacer' }),
-      el('a', { class: 'small', href: '#/settings' }, '过滤与格式设置 →')),
+  return el('div', { class: 'card c4 anim-in' },
+    cardHead('告警与事件', o.alerts && o.alerts.length ? o.alerts.length + ' 条待处理' : '无异常', moreDots()),
+    el('div', { class: 'card-body flush' }, rows));
+}
+
+/* ---------------- 6. 订阅链接 ---------------- */
+function subsCard(subsData) {
+  const desc = {
+    realtime: ['实时订阅', '本轮全部连通', PALETTE[1]],
+    vault: ['收藏订阅', '收藏库稳定节点', PALETTE[0]],
+  };
+  const body = el('div', { class: 'card-body sub-body' });
+  for (const s of subsData.subs || []) {
+    const [name, d, c] = desc[s.kind] || [s.kind, '', PALETTE[0]];
+    const url = location.origin + '/sub/' + s.token;
+    body.append(el('div', { class: 'sub-item' },
+      el('div', { class: 'sub-top' },
+        el('span', { class: 'sub-dot', style: { background: c } }),
+        el('span', { class: 'sub-nm' }, name),
+        el('span', { class: 'sub-desc' }, d),
+        el('span', { class: 'spacer' }),
+        el('span', { class: 'sub-fmt' }, s.format === 'clash' ? 'Clash YAML' : 'V2Ray')),
+      copyBox(url)));
+  }
+  if (!body.children.length) body.append(el('div', { class: 'empty-mini' }, '尚未生成订阅链接'));
+  return el('div', { class: 'card c4 anim-in' },
+    cardHead('订阅链接', '2 小时更新'),
     body);
 }
 
-function guideCard() {
-  return el('div', { class: 'card anim-in' },
-    el('div', { class: 'card-head' }, el('h3', {}, '如何使用订阅')),
-    el('div', { class: 'card-body' },
-      el('ol', { class: 'steps' },
-        el('li', {}, '复制上面的订阅链接（实时 = 全量可用，收藏 = 稳定资产）'),
-        el('li', {}, 'Clash 系客户端：「Profiles → 新建 → 粘贴链接」；v2rayN：「订阅分组 → 添加订阅」'),
-        el('li', {}, '客户端更新间隔建议 2 小时，与订阅头声明的节奏一致'),
-        el('li', {}, '链接含 token，泄露后到「设置 → 订阅」一键重建'))));
+/* ---------------- 图表绘制（响应式 SVG） ---------------- */
+function paintCharts(scope) {
+  const trend = scope.querySelector('[data-chart="trend"]');
+  if (trend) drawTrend(trend, trend.closest('.card')._trendData || []);
+  const donut = scope.querySelector('[data-chart="donut"]');
+  if (donut) drawDonut(donut, Number(donut.dataset.pct) || 0);
+
+  // 条形图 / 漏斗：宽度与高度过渡
+  requestAnimationFrame(() => {
+    scope.querySelectorAll('.lbars-bar').forEach(n => { n.style.height = n.dataset.h + '%'; });
+    scope.querySelectorAll('.fn-track i').forEach(n => { n.style.width = n.dataset.w + '%'; });
+  });
+}
+
+const svgEl = (n, a = {}) => {
+  const e = document.createElementNS(NS, n);
+  for (const k in a) e.setAttribute(k, a[k]);
+  return e;
+};
+
+function drawTrend(host, data) {
+  host.innerHTML = '';
+  if (!data.length) { host.append(el('div', { class: 'empty-mini' }, '暂无趋势数据')); return; }
+  const W = 600, H = 200, PAD = 10;
+  const ys = data.map(d => d.y);
+  const maxY = Math.max(1, ...ys);
+  const n = data.length;
+  const X = i => PAD + (W - PAD * 2) * (n === 1 ? .5 : i / (n - 1));
+  const Y = v => H - PAD - (H - PAD * 2) * (v / maxY);
+
+  const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none', class: 'chart-svg' });
+  const defs = svgEl('defs');
+  const g = svgEl('linearGradient', { id: 'gTrend', x1: '0', y1: '0', x2: '0', y2: '1' });
+  g.append(svgEl('stop', { offset: '0%', 'stop-color': '#8B7BE8', 'stop-opacity': '.28' }));
+  g.append(svgEl('stop', { offset: '100%', 'stop-color': '#8B7BE8', 'stop-opacity': '0' }));
+  defs.append(g);
+  svg.append(defs);
+
+  for (let i = 1; i <= 3; i++) {
+    const y = PAD + (H - PAD * 2) * i / 4;
+    svg.append(svgEl('line', { x1: PAD, y1: y, x2: W - PAD, y2: y, class: 'grid-line' }));
+  }
+
+  const pts = data.map((d, i) => [X(i), Y(d.y)]);
+  const line = 'M' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L');
+  const area = line + 'L' + pts[n - 1][0].toFixed(1) + ',' + (H - PAD) +
+               'L' + pts[0][0].toFixed(1) + ',' + (H - PAD) + 'Z';
+
+  svg.append(svgEl('path', { d: area, fill: 'url(#gTrend)' }));
+  const path = svgEl('path', { d: line, fill: 'none', stroke: '#6D5BD0', 'stroke-width': 2.2,
+    'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' });
+  svg.append(path);
+
+  const last = pts[n - 1];
+  svg.append(svgEl('circle', { cx: last[0], cy: last[1], r: 4, fill: '#fff',
+    stroke: '#6D5BD0', 'stroke-width': 2.4, 'vector-effect': 'non-scaling-stroke' }));
+  host.append(svg);
+
+  if (!window.__STATIC__ && window.gsap) {
+    const len = path.getTotalLength();
+    window.gsap.fromTo(path, { strokeDasharray: len, strokeDashoffset: len },
+      { strokeDashoffset: 0, duration: 1.1, ease: 'power2.inOut', delay: .15 });
+  }
+}
+
+function drawDonut(host, pct) {
+  host.innerHTML = '';
+  const R = 52, C = 2 * Math.PI * R;
+  const svg = svgEl('svg', { viewBox: '0 0 130 130', class: 'donut-svg' });
+  svg.append(svgEl('circle', { cx: 65, cy: 65, r: R, fill: 'none', stroke: '#EFF2F8', 'stroke-width': 14 }));
+  const arc = svgEl('circle', {
+    cx: 65, cy: 65, r: R, fill: 'none', stroke: 'url(#gDonut)', 'stroke-width': 14,
+    'stroke-linecap': 'round', 'stroke-dasharray': C, 'stroke-dashoffset': C,
+    transform: 'rotate(-90 65 65)',
+  });
+  const defs = svgEl('defs');
+  const grad = svgEl('linearGradient', { id: 'gDonut', x1: '0', y1: '0', x2: '1', y2: '1' });
+  grad.append(svgEl('stop', { offset: '0%', 'stop-color': '#8B7BE8' }));
+  grad.append(svgEl('stop', { offset: '100%', 'stop-color': '#6D5BD0' }));
+  defs.append(grad);
+  svg.append(defs, arc);
+  host.append(svg);
+
+  const target = C * (1 - Math.max(0, Math.min(100, pct)) / 100);
+  if (!window.__STATIC__ && window.gsap) {
+    window.gsap.to(arc, { attr: { 'stroke-dashoffset': target }, duration: 1.2, ease: 'power2.out', delay: .2 });
+  } else {
+    arc.setAttribute('stroke-dashoffset', target);
+  }
 }
