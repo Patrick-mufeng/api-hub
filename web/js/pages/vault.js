@@ -136,7 +136,7 @@ async function refresh(wrap) {
   wrap.append(card);
 
   // 列宽变量：目标数变化时同步表头与行
-  card.style.setProperty('--tgt-cols', 'repeat(' + Math.max(targets.length, 1) + ', 96px)');
+  card.style.setProperty('--tgt-cols', 'repeat(' + Math.max(targets.length, 1) + ', 108px)');
 
   function paint() {
     let list = nodes.slice();
@@ -211,16 +211,17 @@ function row(n, targets, outN) {
       fmtAgo(n.last_alive_at || n.fav_since)),
     el('span', { class: 'vl-c-acts' },
       el('button', {
-        class: 'btn sm',
+        class: 'btn sm', title: '重测延迟', 'aria-label': '重测',
+        html: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 12a9 9 0 1 1-2.6-6.4\"/><path d=\"M21 3v6h-6\"/></svg>",
         onclick: async () => {
           const r = await api('/api/nodes/retest', { method: 'POST', body: { ids: [n.id] } });
           toast(r.ok ? '已触发重测' : (r.msg || '失败'), r.ok ? 'ok' : 'warn');
         },
-      }, '重测'),
+      }),
       n.fav_status === 'locked'
-        ? el('button', { class: 'btn sm', onclick: () => fav(n.id, 'unlock') }, '解锁')
-        : el('button', { class: 'btn sm', onclick: () => fav(n.id, 'lock') }, '锁定'),
-      el('button', { class: 'btn sm danger', onclick: () => fav(n.id, 'ban') }, '踢出')),
+        ? el('button', { class: 'btn sm', title: '解除锁定', 'aria-label': '解锁', html: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 7.5-2\"/></svg>", onclick: () => fav(n.id, 'unlock') })
+        : el('button', { class: 'btn sm', title: '锁定，不自动移出', 'aria-label': '锁定', html: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/></svg>", onclick: () => fav(n.id, 'lock') }),
+      el('button', { class: 'btn sm danger', title: '踢出收藏', 'aria-label': '踢出', html: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M5.6 5.6l12.8 12.8\"/></svg>", onclick: () => fav(n.id, 'ban') })),
   ];
 
   return el('div', { class: 'vl-row' + (risky ? ' risk' : '') }, ...cells);

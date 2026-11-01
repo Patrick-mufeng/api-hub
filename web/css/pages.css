@@ -844,14 +844,21 @@
 /* 列模板：名称自适应 + 协议 + N个目标 + 连通 + 连胜 + 入库 + 操作 */
 .vl-head, .vl-row {
   display: grid;
-  /* 首列 1fr 两处必须完全一致，否则表头与行会错位 */
-  grid-template-columns: minmax(0, 1fr) 84px var(--tgt-cols, repeat(4, 96px)) 62px 62px 84px 176px;
+  /* 首列不用 1fr 吃满：留白被摊到各列，避免名称列过宽而数字挤成一团 */
+  grid-template-columns:
+    minmax(0, 1fr)          /* 节点：吸收剩余宽度，右侧自然留白 */
+    76px                    /* 协议 */
+    var(--tgt-cols, repeat(4, 108px))
+    68px                    /* 连通 */
+    68px                    /* 连胜 */
+    88px                    /* 入库 */
+    132px;                  /* 操作（图标按钮） */
   align-items: center;
-  gap: 10px;
-  padding: 0 16px;
+  gap: 14px;
+  padding: 0 18px;
 }
 .vl-head {
-  height: 38px;
+  height: 40px;
   font-size: 11px; font-weight: 600; color: var(--ink-4);
   background: var(--surface-2);
   border-bottom: 1px solid var(--border);
@@ -874,7 +881,7 @@
 }
 
 .vl-row {
-  height: 46px;
+  height: 54px;
   border-bottom: 1px solid var(--border);
   transition: background .14s ease;
 }
@@ -912,12 +919,16 @@
 /* 延迟单元格：右对齐等宽数字 */
 .vl-lat {
   display: inline-flex; align-items: center; justify-content: center;
-  height: 22px; padding: 0 7px; border-radius: var(--r-pill);
+  height: 24px; padding: 0 9px; border-radius: var(--r-pill);
   font-family: var(--mono); font-size: 10.5px; font-weight: 650;
   font-variant-numeric: tabular-nums;
   justify-self: end;
 }
 .vl-lat.ok { background: var(--l-fast-bg); color: var(--l-fast); }
+/* 目标区左侧一道淡分隔，与「连通/连胜」区分开 */
+.vl-row .vl-c-type, .vl-head .vl-c-type { border-left: 1px solid var(--border); padding-left: 14px; margin-left: -14px; }
+.vl-row .vl-c-conn, .vl-head .vl-c-conn { border-left: 1px solid var(--border); padding-left: 14px; margin-left: -4px; }
+.vl-row .vl-c-acts, .vl-head .vl-c-acts { border-left: 1px solid var(--border); padding-left: 14px; margin-left: -4px; }
 .vl-lat.slow { background: var(--l-mid-bg); color: var(--l-mid); }
 .vl-lat.fail { background: var(--l-fail-bg); color: var(--l-fail); padding: 0 9px; }
 .vl-lat.na { background: transparent; color: var(--ink-4); }
@@ -935,13 +946,19 @@
 .vl-c-time { text-align: right; font-size: 10.5px; color: var(--ink-4); white-space: nowrap; }
 
 /* 操作 */
-.vl-c-acts { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
-.vl-c-acts .btn { height: 25px; padding: 0 9px; font-size: 10.5px; }
+.vl-c-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.vl-c-acts .btn {
+  width: 30px; height: 30px; padding: 0;
+  display: grid; place-items: center;
+  font-size: 0;   /* 文字隐藏，只留图标 */
+}
+.vl-c-acts .btn svg { width: 14px; height: 14px; display: block; }
 
 @media (max-width: 1500px) {
   .vl-head, .vl-row {
-    grid-template-columns: minmax(180px, 1fr) 72px var(--tgt-cols, repeat(4, 82px)) 56px 56px 72px 158px;
-    gap: 8px; padding: 0 12px;
+    grid-template-columns: minmax(0, 1fr) 68px var(--tgt-cols, repeat(4, 88px)) 58px 52px 70px 116px;
+    gap: 10px; padding: 0 14px;
   }
-  .vl-c-acts .btn { padding: 0 7px; }
+  .vl-lat { padding: 0 7px; font-size: 10px; }
+  .vl-c-acts .btn { width: 27px; height: 27px; }
 }
