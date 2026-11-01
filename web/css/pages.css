@@ -610,3 +610,168 @@
 @media (max-width: 900px) {
   .savebar-hint { display: none; }
 }
+
+/* ============================================================
+   收藏库 v2：紧凑台账布局
+   原卡片把 4 个目标延迟纵向排，单卡 251px，26 个节点滚 1165px
+   改为横向药丸 + 收紧元信息，单卡压到 ~150px
+   ============================================================ */
+
+/* ---- 顶部概况：单卡片内四栏 ---- */
+.vx-hero {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+.vx-stat {
+  padding: 16px 20px;
+  border-right: 1px solid var(--border);
+  min-width: 0;
+}
+.vx-stat:last-child { border-right: 0; }
+.vx-stat-lab {
+  font-size: 11px; color: var(--ink-4); font-weight: 550;
+  letter-spacing: .02em; margin-bottom: 6px;
+}
+.vx-stat-val {
+  font-family: var(--display); font-size: 25px; font-weight: 700;
+  letter-spacing: -.03em; color: var(--ink); line-height: 1.1;
+  display: flex; align-items: baseline; gap: 3px;
+}
+.vx-stat.warn .vx-stat-val { color: var(--danger); }
+.vx-unit { font-size: 12px; font-weight: 600; color: var(--ink-4); letter-spacing: 0; }
+.vx-stat-sub { font-size: 10.5px; color: var(--ink-4); margin-top: 5px; }
+
+/* ---- 风险提示条 ---- */
+.vx-risk {
+  display: flex; align-items: center; gap: 11px;
+  padding: 11px 16px;
+  background: var(--l-fail-bg);
+  border: 1px solid #F5D3D9;
+  border-radius: var(--r-md);
+}
+.vx-risk-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--danger); flex: none;
+  animation: vxPulse 2s ease-in-out infinite;
+}
+@keyframes vxPulse {
+  0%,100% { opacity: 1; }
+  50% { opacity: .35; }
+}
+.vx-risk-tx { display: flex; align-items: baseline; gap: 8px; font-size: 12px; color: #8C3A48; min-width: 0; }
+.vx-risk-tx b { font-weight: 650; }
+.vx-risk-tx span { color: #A55E6B; font-size: 11.5px; }
+
+/* ---- 工具栏 ---- */
+.vx-bar { display: flex; align-items: center; gap: 12px; }
+.vx-bar-l { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
+.vx-bar-l h3 {
+  margin: 0; font-size: 14px; font-weight: 680;
+  letter-spacing: -.018em; color: var(--ink);
+  white-space: nowrap;
+}
+.vx-count {
+  font-size: 11px; color: var(--ink-4);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.vx-search { width: 232px; height: 34px; }
+
+/* ---- 网格 ---- */
+.vx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(342px, 1fr));
+  gap: 12px;
+}
+
+/* ---- 节点卡 ---- */
+.vx-card {
+  display: flex; flex-direction: column; gap: 9px;
+  padding: 13px 15px 11px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
+  transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
+}
+.vx-card:hover {
+  box-shadow: var(--shadow-2);
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.vx-card.risk {
+  border-color: #F2C9D0;
+  background: linear-gradient(180deg, #FFF9FA 0%, var(--surface) 46%);
+}
+
+.vx-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vx-cc {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 10.5px; font-weight: 650; color: var(--ink-3);
+  font-family: var(--mono); flex: none;
+  min-width: 34px;
+}
+.vx-cc img { border-radius: 2px; display: block; }
+.vx-name {
+  flex: 1; font-size: 12.5px; font-weight: 640; color: var(--ink);
+  letter-spacing: -.008em;
+}
+.vx-badge {
+  flex: none; font-size: 9.5px; font-weight: 650;
+  padding: 2px 7px; border-radius: var(--r-pill);
+  letter-spacing: .02em; white-space: nowrap;
+}
+.vx-badge.ok { background: var(--l-fast-bg); color: var(--l-fast); }
+.vx-badge.lock { background: rgba(109,91,208,.10); color: var(--accent); }
+
+/* 目标药丸：横向一行，替代原来的纵向列表 */
+.vx-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.vx-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 8px 3px 6px;
+  border-radius: var(--r-pill);
+  font-size: 10.5px; line-height: 1.5;
+  background: var(--surface-2);
+  min-width: 0;
+}
+.vx-pill svg { flex: none; display: block; }
+.vx-pill b {
+  font-weight: 650; font-variant-numeric: tabular-nums;
+  font-family: var(--mono); font-size: 10.5px;
+}
+.vx-pill.ok { background: var(--l-fast-bg); color: var(--l-fast); }
+.vx-pill.slow { background: var(--l-mid-bg); color: var(--l-mid); }
+.vx-pill.fail { background: var(--l-fail-bg); color: var(--l-fail); }
+.vx-pill.na { background: var(--surface-3); color: var(--ink-4); }
+
+.vx-warn {
+  font-size: 10.5px; font-weight: 600; color: var(--danger);
+  display: flex; align-items: center; gap: 5px;
+}
+
+.vx-meta {
+  display: flex; align-items: center; gap: 9px;
+  font-size: 10.5px; color: var(--ink-4);
+  padding-top: 8px; border-top: 1px solid var(--border);
+  margin-top: 1px;
+}
+.vx-type {
+  font-family: var(--mono); font-size: 9.5px; font-weight: 650;
+  letter-spacing: .04em; text-transform: uppercase;
+  color: var(--ink-3); background: var(--surface-2);
+  padding: 1px 6px; border-radius: 4px;
+}
+.vx-faint { color: var(--ink-4); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.vx-acts { display: flex; align-items: center; gap: 6px; }
+.vx-acts .btn { height: 26px; padding: 0 10px; font-size: 11px; }
+
+@media (max-width: 1320px) {
+  .vx-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .vx-hero { grid-template-columns: repeat(2, 1fr); }
+  .vx-stat:nth-child(2) { border-right: 0; }
+  .vx-stat:nth-child(1), .vx-stat:nth-child(2) { border-bottom: 1px solid var(--border); }
+}
