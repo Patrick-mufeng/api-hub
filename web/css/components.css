@@ -145,11 +145,13 @@ label.field .lab { display: block; font-size: 12px; font-weight: 600; color: var
 }
 .vtable .vt-spacer { width: 100%; }
 .vtable .vt-rows { position: absolute; top: 0; left: 0; right: 0; will-change: transform; }
-.vtable .vt-row { display: flex; align-items: center; border-bottom: 1px solid var(--border); transition: background .12s ease; }
+.vtable .vt-col { min-width: 0; }
+.vtable .vt-row { display: flex; align-items: center; border-bottom: 1px solid var(--border); transition: background .12s ease; width: 100%; }
 .vtable .vt-row:hover { background: var(--surface-2); }
 .vt-col { flex: none; padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vt-head {
   display: flex; position: sticky; top: 0; z-index: 3;
+  width: 100%;
   background: var(--surface-2);
   border-bottom: 1px solid var(--border);
 }

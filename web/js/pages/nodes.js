@@ -77,16 +77,17 @@ export async function render(host, ctx) {
   function cols() {
     const d = state.data;
     return [
-      { key: 'name', label: '节点', w: 236, sort: true },
-      { key: 'cc', label: '国家', w: 84 },
-      { key: 'type', label: '协议', w: 76 },
+      // 弹性列：节点列吸收剩余宽度（flex），其余定宽，避免右侧大片空白
+      { key: 'name', label: '节点', flex: 1, minW: 260, sort: true },
+      { key: 'cc', label: '国家', w: 96 },
+      { key: 'type', label: '协议', w: 92 },
       ...(d.targets || []).filter(t => t.enabled).map(t => ({
-        key: `t${t.id}`, label: t.name, w: 92, align: 'center', iconNode: targetIcon(t.url, 15),
+        key: 't' + t.id, label: t.name, w: 124, align: 'center', iconNode: targetIcon(t.url, 15),
       })),
-      { key: 'best', label: '最佳延迟', w: 92, sort: true, align: 'right' },
-      { key: 'fav', label: '收藏', w: 86 },
-      { key: 'checked', label: '最近检查', w: 104, sort: true },
-      { key: 'test', label: '测试', w: 60, align: 'center' },
+      { key: 'best', label: '最佳延迟', w: 110, sort: true, align: 'right' },
+      { key: 'fav', label: '收藏', w: 104 },
+      { key: 'checked', label: '最近检查', w: 124, sort: true },
+      { key: 'test', label: '测试', w: 76, align: 'center' },
     ];
   }
 

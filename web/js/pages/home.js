@@ -54,20 +54,35 @@ export async function render(host, ctx) {
 /* ---------------- KPI ---------------- */
 function kpiBand(o) {
   const k = o.kpi;
+  const f = o.funnel || {};
+  const rds = (o.trend || []).filter(r => r.usable > 0);
+  const last = rds.length ? rds[rds.length - 1].usable : 0;
+  const prev = rds.length > 1 ? rds[rds.length - 2].usable : last;
+  const delta = prev ? Math.round((last - prev) / prev * 100) : 0;
+  const alivePct = f.prescreen ? Math.round(k.alive / f.prescreen * 100) : 0;
+  const vaultPct = k.alive ? Math.round(k.vault / k.alive * 100) : 0;
+
   const defs = [
-    ['节点总量', k.nodes_total, (o.funnel.uniq || 0).toLocaleString() + ' 个在册', false],
-    ['本轮可用', k.alive, '四目标实测连通', true],
-    ['收藏节点', k.vault, '自动收藏 + 手动锁定', false],
-    ['距下次测试', null, '到点自动执行', false],
+    { lab: '节点总量', val: k.nodes_total, sub: (f.uniq || 0).toLocaleString() + ' 个本轮在册', metric: null },
+    { lab: '本轮可用', val: k.alive, sub: '占预筛 ' + alivePct + '%', metric: 'accent', badge: delta },
+    { lab: '收藏节点', val: k.vault, sub: '占可用 ' + vaultPct + '%', metric: null },
+    { lab: '距下次测试', val: null, sub: '到点自动执行', metric: null },
   ];
+
   const band = el('div', { class: 'kpiband anim-in' });
-  defs.forEach(([lab, val, sub, accent], i) => {
+  defs.forEach((d, i) => {
     const valEl = el('div', { class: 'k-val display' }, i === 3 ? fmtDur(o.next_run_in) : '0');
-    band.appendChild(el('div', { class: 'kpi' + (accent ? ' k-accent' : '') },
+    const card = el('div', { class: 'kpi' + (d.metric ? ' k-' + d.metric : '') },
       el('i', { class: 'k-tick' }),
-      el('div', { class: 'k-lab' }, lab),
-      valEl,
-      el('div', { class: 'k-sub' }, sub)));
+      el('div', { class: 'k-lab' }, d.lab),
+      el('div', { class: 'k-valrow' },
+        valEl,
+        d.badge != null && d.badge !== 0
+          ? el('span', { class: 'k-badge ' + (d.badge > 0 ? 'up' : 'down') },
+              (d.badge > 0 ? '↑' : '↓') + Math.abs(d.badge) + '%')
+          : null),
+      el('div', { class: 'k-sub' }, d.sub));
+    band.appendChild(card);
     if (i === 3) {
       const off = onTick(async () => {
         const fresh = await api('/api/overview').catch(() => null);
@@ -75,7 +90,7 @@ function kpiBand(o) {
       });
       void off;
     } else {
-      countUp(valEl, val);
+      countUp(valEl, d.val);
     }
   });
   return band;

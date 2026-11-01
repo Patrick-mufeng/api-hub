@@ -10,7 +10,7 @@ export class VTable {
     this.onRowClick = onRowClick;
     this.sort = sort || { key: cols[0].key, dir: 'asc' };
     this.rows = [];
-    this.totalW = cols.reduce((a, c) => a + c.w, 0);
+    this.totalW = cols.reduce((a, c) => a + (c.flex ? 0 : c.w), 0);
 
     this.root = document.createElement('div');
     this.root.className = 'vtable';
@@ -39,7 +39,8 @@ export class VTable {
     for (const c of this.cols) {
       const th = document.createElement('div');
       th.className = 'vt-col';
-      th.style.flex = `0 0 ${c.w}px`;
+      th.style.flex = c.flex ? `1 1 ${c.minW || 180}px` : `0 0 ${c.w}px`;
+      if (c.minW) th.style.minWidth = c.minW + 'px';
       th.style.textAlign = c.align || 'left';
       th.textContent = '';
       if (c.iconNode) th.appendChild(c.iconNode);
@@ -90,7 +91,8 @@ export class VTable {
       for (const c of this.cols) {
         const td = document.createElement('div');
         td.className = 'vt-col';
-        td.style.flex = `0 0 ${c.w}px`;
+        td.style.flex = c.flex ? `1 1 ${c.minW || 180}px` : `0 0 ${c.w}px`;
+        if (c.minW) td.style.minWidth = c.minW + 'px';
         td.style.textAlign = c.align || 'left';
         const v = this.render(c, row);
         if (v != null) td.append(v.nodeType ? v : document.createTextNode(String(v)));

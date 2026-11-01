@@ -150,11 +150,19 @@
 .page {
   flex: 1;
   min-height: 0;
+  width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 0 var(--page-pad-x) var(--page-pad-y);
 }
-.page-inner { max-width: var(--content-max); margin: 0 auto; }
+.page-inner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  /* .page 是 flex 容器：不加 width 会被子内容的 min-content 撑缩，
+     表现为日志页只有 623px、节点池 1118px 而非满宽 */
+  width: 100%;
+  min-width: 0;
+}
 
 /* -------- 数据面（卡片）-------- */
 .card {
@@ -219,6 +227,16 @@
 }
 .kpiband .kpi:hover { box-shadow: var(--shadow-2); transform: translateY(-1px); }
 .kpi .k-lab { font-size: 12px; color: var(--ink-3); font-weight: 550; }
+.kpi .k-valrow { display: flex; align-items: baseline; gap: 9px; margin-top: 7px; }
+.kpi .k-valrow .k-val { margin-top: 0; }
+.kpi .k-badge {
+  font-size: 11px; font-weight: 650;
+  padding: 2px 8px; border-radius: var(--r-pill);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.kpi .k-badge.up { background: var(--l-fast-bg); color: var(--l-fast); }
+.kpi .k-badge.down { background: var(--l-fail-bg); color: var(--l-fail); }
 .kpi .k-val {
   font-family: var(--display);
   font-size: 30px;
