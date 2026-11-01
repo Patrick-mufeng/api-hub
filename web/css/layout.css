@@ -126,7 +126,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 20px var(--page-pad-x) 14px 4px;
+  /* 左侧必须与 .page 的 --page-pad-x 一致，否则标题会贴住侧栏 */
+  padding: 26px var(--page-pad-x) 20px var(--page-pad-x);
 }
 /* 页头左侧：面包屑 + 主标题 + 副标题 */
 .tb-head { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -146,7 +147,7 @@
 }
 .tb-sub {
   font-size: 12px; color: var(--ink-4);
-  letter-spacing: -.003em; margin-top: 1px;
+  letter-spacing: -.003em; margin-top: 3px;
 }
 .topbar .spacer { flex: 1; }
 .topbar .sched-chip {
