@@ -1154,3 +1154,33 @@
   .sub-qr { flex-direction: column; align-items: stretch; }
   .sub-qr-img { align-self: center; width: 150px; height: 150px; }
 }
+
+
+/* 二维码区：地址切换与告警 */
+.sub-qr-switch {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin-bottom: 8px;
+}
+.qr-addr {
+  font-family: var(--mono); font-size: 10.5px;
+  padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: all .14s ease;
+}
+.qr-addr:hover { border-color: var(--primary-3); color: var(--primary); }
+.qr-addr.on {
+  background: var(--primary-1); border-color: var(--primary-3);
+  color: var(--primary); font-weight: 650;
+}
+.sub-qr-warn {
+  padding: 12px 14px;
+  background: var(--warn-bg, #FFF8EC);
+  border: 1px solid var(--warn-bd, #F5DFB8);
+  border-radius: var(--r-sm);
+  font-size: 11.5px; color: var(--ink-2);
+  line-height: 1.6;
+}
+.sub-qr-warn b { color: var(--warn-ink, #B77A16); display: block; }

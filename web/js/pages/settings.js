@@ -451,8 +451,11 @@ export async function render(host, ctx) {
 
       // 二维码区：默认收起，点「扫码」展开。
       // 手机端没有剪贴板，扫码是唯一顺手的订阅方式。
+      // 关键：二维码里必须放「局域网可达」的地址，放 127.0.0.1 手机扫了连不上。
       const qrBox = el('div', { class: 'sub-qr', style: { display: 'none' } });
       let qrLoaded = false;
+      let curBase = '';       // 用户选定的访问地址
+
       const qrBtn = el('button', {
         class: 'btn sm',
         title: '生成二维码，手机扫一扫即可导入订阅',
@@ -462,28 +465,74 @@ export async function render(host, ctx) {
           qrBox.style.display = '';
           qrBtn.textContent = '收起';
           if (qrLoaded) return;
+
           qrBox.innerHTML = '';
-          qrBox.append(el('div', { class: 'sub-qr-loading' }, '生成中…'));
-          try {
-            const r = await api(`/api/subs/${s.kind}/qr?scale=4`);
-            qrBox.innerHTML = '';
-            if (!r.svg) throw new Error('二维码组件不可用');
-            const holder = el('div', { class: 'sub-qr-img', html: r.svg });
-            qrBox.append(
-              holder,
-              el('div', { class: 'sub-qr-tip' },
-                el('div', { class: 'sub-qr-url mono xsmall' }, r.url),
-                el('div', { class: 'xsmall faint', style: { marginTop: '4px' } },
-                  '用手机订阅客户端扫码导入；同一局域网内需用本机内网地址访问')));
-            qrLoaded = true;
-          } catch (e) {
-            qrBox.innerHTML = '';
-            qrBox.append(el('div', { class: 'xsmall', style: { color: 'var(--danger)' } }, '生成失败：' + e.message));
+          qrBox.append(el('div', { class: 'sub-qr-loading' }, '检测可用地址…'));
+
+          // 先拿本机所有可访问地址
+          const net = await api('/api/net/addrs').catch(() => null);
+          qrBox.innerHTML = '';
+
+          if (net && net.lan_enabled === false) {
+            qrBox.append(el('div', { class: 'sub-qr-warn' },
+              el('b', {}, '服务未开启局域网访问'),
+              el('div', { class: 'xsmall', style: { marginTop: '4px' } },
+                '当前只监听 127.0.0.1，手机无法访问。请用 SUBHUB_HOST=0.0.0.0 重启服务。')));
+            return;
           }
+
+          const addrs = (net && net.addrs) || [];
+          // 优先选当前浏览器地址里的那个 IP（说明它就是可达的）
+          const here = location.hostname;
+          const pick = addrs.find(a => a.ip === here) || addrs[0];
+
+          if (!addrs.length) {
+            qrBox.append(el('div', { class: 'sub-qr-warn' },
+              el('b', {}, '没检测到局域网地址'),
+              el('div', { class: 'xsmall', style: { marginTop: '4px' } },
+                '请确认电脑已连接 WiFi 或网线')));
+            return;
+          }
+
+          curBase = pick ? pick.url : location.origin;
+          await renderQr(curBase);
         },
       }, '扫码');
 
-      // 格式下拉：分组显示面向的客户端，避免用户不知道选哪个
+      // 渲染指定地址对应的二维码
+      async function renderQr(base) {
+        qrBox.innerHTML = '';
+        qrBox.append(el('div', { class: 'sub-qr-loading' }, '生成中…'));
+        try {
+          const r = await api(`/api/subs/${s.kind}/qr?scale=4&base=${encodeURIComponent(base)}`);
+          if (!r.svg) throw new Error('二维码组件不可用');
+          qrBox.innerHTML = '';
+
+          // 地址切换：本机可能有多个网卡，选错了手机连不上
+          const net = await api('/api/net/addrs').catch(() => null);
+          const addrs = (net && net.addrs) || [];
+          const sw = addrs.length > 1
+            ? el('div', { class: 'sub-qr-switch' },
+                ...addrs.map(a => el('button', {
+                  class: 'qr-addr' + (base.startsWith(a.url) ? ' on' : ''),
+                  onclick: () => { curBase = a.url; renderQr(a.url); },
+                }, a.ip)))
+            : null;
+
+          qrBox.append(
+            el('div', { class: 'sub-qr-img', html: r.svg }),
+            el('div', { class: 'sub-qr-tip' },
+              sw,
+              el('div', { class: 'sub-qr-url mono xsmall' }, r.url),
+              el('div', { class: 'xsmall faint', style: { marginTop: '5px' } },
+                '手机连同一个 WiFi，用订阅客户端扫码导入')));
+          qrLoaded = true;
+        } catch (e) {
+          qrBox.innerHTML = '';
+          qrBox.append(el('div', { class: 'xsmall', style: { color: 'var(--danger)' } },
+            '生成失败：' + e.message));
+        }
+      }   // 格式下拉：分组显示面向的客户端，避免用户不知道选哪个
       const fmtOpts = formats.map(fo => [
         fo.key,
         fo.key + '  ·  ' + (fo.clients || ''),

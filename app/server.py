@@ -667,12 +667,67 @@ def sub_download(token: str):
     })
 
 
+@app.get("/api/net/addrs")
+def net_addrs():
+    """列出本机可用来访问本服务的地址。
+
+    手机扫码/访问需要局域网 IP，而不是 127.0.0.1。这里把本机所有
+    非回环 IPv4 地址连同端口一起返回，前端让用户选一个再生成二维码。
+    """
+    import socket
+    port = int(db.get_setting("listen_port", 8770) or 8770)
+    addrs = []
+    seen = set()
+
+    # 1) 主机名解析出的地址（通常包含主要网卡）
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = info[4][0]
+            if ip and not ip.startswith("127.") and ip not in seen:
+                seen.add(ip)
+                addrs.append(ip)
+    except Exception:
+        pass
+
+    # 2) UDP 探针：连一个外部地址但不发包，拿到默认出口网卡的 IP
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(0.2)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        if ip and not ip.startswith("127.") and ip not in seen:
+            seen.add(ip)
+            addrs.insert(0, ip)      # 默认出口网卡排最前
+    except Exception:
+        pass
+
+    # 2) 过滤掉 169.254.*（链路本地地址，手机连不上）
+    addrs = [a for a in addrs if not a.startswith("169.254.")]
+
+    # 判断是否监听在 0.0.0.0（否则局域网访问不了）
+    import subprocess
+    lan_ok = True
+    try:
+        out = subprocess.run(["netstat", "-ano"], capture_output=True, text=True, timeout=3).stdout
+        lan_ok = f"0.0.0.0:{port}" in out
+    except Exception:
+        pass
+
+    return {
+        "port": port,
+        "lan_enabled": lan_ok,
+        "addrs": [{"ip": a, "url": f"http://{a}:{port}", "qr": f"http://{a}:{port}/sub/{{token}}"} for a in addrs],
+    }
+
+
 @app.get("/api/subs/{kind}/qr")
-def subs_qr(kind: str, scale: int = 4):
+def subs_qr(kind: str, scale: int = 4, base: str = ""):
     """订阅链接的二维码（内联 SVG）。
 
-    手机端订阅客户端通常只能扫码或粘贴链接，桌面端复制链接很方便，
-    但手机上没有剪贴板，扫码是唯一顺手的路径。
+    base 参数指定二维码里编码的访问地址。手机扫码要的是局域网 IP，
+    用 127.0.0.1 编出来的码扫了也连不上，所以允许显式传 base，
+    不传时回退到按请求头推断。
     """
     if kind not in ("realtime", "vault"):
         raise HTTPException(404, "未知订阅")
@@ -680,7 +735,8 @@ def subs_qr(kind: str, scale: int = 4):
         row = c.execute("SELECT token FROM subs WHERE kind=?", (kind,)).fetchone()
     if not row:
         raise HTTPException(404, "订阅不存在")
-    url = f"{base_url()}/sub/{row['token']}"
+    root = (base or base_url()).rstrip("/")
+    url = f"{root}/sub/{row['token']}"
     svg = qr.svg(url, scale=max(2, min(10, scale)))
     if not svg:
         raise HTTPException(503, "二维码组件不可用（pip install segno）")
