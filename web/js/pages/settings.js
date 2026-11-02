@@ -449,6 +449,40 @@ export async function render(host, ctx) {
       const draftF = { ...f };
       const urlBox = copyBox(`${location.origin}/sub/${s.token}`);
 
+      // 二维码区：默认收起，点「扫码」展开。
+      // 手机端没有剪贴板，扫码是唯一顺手的订阅方式。
+      const qrBox = el('div', { class: 'sub-qr', style: { display: 'none' } });
+      let qrLoaded = false;
+      const qrBtn = el('button', {
+        class: 'btn sm',
+        title: '生成二维码，手机扫一扫即可导入订阅',
+        onclick: async () => {
+          const visible = qrBox.style.display !== 'none';
+          if (visible) { qrBox.style.display = 'none'; qrBtn.textContent = '扫码'; return; }
+          qrBox.style.display = '';
+          qrBtn.textContent = '收起';
+          if (qrLoaded) return;
+          qrBox.innerHTML = '';
+          qrBox.append(el('div', { class: 'sub-qr-loading' }, '生成中…'));
+          try {
+            const r = await api(`/api/subs/${s.kind}/qr?scale=4`);
+            qrBox.innerHTML = '';
+            if (!r.svg) throw new Error('二维码组件不可用');
+            const holder = el('div', { class: 'sub-qr-img', html: r.svg });
+            qrBox.append(
+              holder,
+              el('div', { class: 'sub-qr-tip' },
+                el('div', { class: 'sub-qr-url mono xsmall' }, r.url),
+                el('div', { class: 'xsmall faint', style: { marginTop: '4px' } },
+                  '用手机订阅客户端扫码导入；同一局域网内需用本机内网地址访问')));
+            qrLoaded = true;
+          } catch (e) {
+            qrBox.innerHTML = '';
+            qrBox.append(el('div', { class: 'xsmall', style: { color: 'var(--danger)' } }, '生成失败：' + e.message));
+          }
+        },
+      }, '扫码');
+
       // 格式下拉：分组显示面向的客户端，避免用户不知道选哪个
       const fmtOpts = formats.map(fo => [
         fo.key,
@@ -460,16 +494,21 @@ export async function render(host, ctx) {
           el('span', { class: 'sub2-name' }, name),
           el('span', { class: 'sub2-desc' }, desc),
           el('span', { class: 'spacer' }),
+          qrBtn,
           el('button', {
             class: 'btn sm danger',
             onclick: async () => {
               if (!(await confirmDlg('重建 token', '旧链接立即失效，客户端需换新链接。确定？', '重建'))) return;
               const r = await api(`/api/subs/${s.kind}/retoken`, { method: 'POST' });
               urlBox.querySelector('code').textContent = `${location.origin}/sub/${r.token}`;
+              qrLoaded = false;          // token 变了，旧二维码失效
+              qrBox.style.display = 'none';
+              qrBtn.textContent = '扫码';
               toast('已重建', 'warn');
             },
           }, '重建链接')),
         urlBox,
+        qrBox,
 
         el('div', { class: 'form-row', style: { marginTop: '12px' } },
           field2(select(fmtOpts, {

@@ -12,10 +12,21 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import db, engine, notify, scheduler, subs, vault, collect, parser, speed
+from . import db, engine, notify, scheduler, subs, vault, collect, parser, speed, qr
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="subhub v3", docs_url=None, redoc_url=None)
+
+# 当前请求上下文：二维码接口需要知道对外的 host（局域网扫码）
+from contextvars import ContextVar
+_current_request: ContextVar = ContextVar("current_request", default=None)
+
+
+@app.middleware("http")
+async def track_request(request: Request, call_next):
+    """把当前请求挂到 contextvar，供二维码接口推断对外地址（局域网扫码）"""
+    _current_request.set(request)
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -654,6 +665,41 @@ def sub_download(token: str):
         "Content-Disposition": f'attachment; filename="{fname}"',
         "profile-update-interval": "1",
     })
+
+
+@app.get("/api/subs/{kind}/qr")
+def subs_qr(kind: str, scale: int = 4):
+    """订阅链接的二维码（内联 SVG）。
+
+    手机端订阅客户端通常只能扫码或粘贴链接，桌面端复制链接很方便，
+    但手机上没有剪贴板，扫码是唯一顺手的路径。
+    """
+    if kind not in ("realtime", "vault"):
+        raise HTTPException(404, "未知订阅")
+    with db.conn() as c:
+        row = c.execute("SELECT token FROM subs WHERE kind=?", (kind,)).fetchone()
+    if not row:
+        raise HTTPException(404, "订阅不存在")
+    url = f"{base_url()}/sub/{row['token']}"
+    svg = qr.svg(url, scale=max(2, min(10, scale)))
+    if not svg:
+        raise HTTPException(503, "二维码组件不可用（pip install segno）")
+    return {"ok": True, "url": url, "svg": svg, "kind": kind}
+
+
+def base_url() -> str:
+    """当前服务的对外地址。默认用请求头里的 host，
+    这样局域网里用手机扫也能连通；没有 host 时退回配置项。"""
+    try:
+        req = _current_request.get()
+    except LookupError:
+        req = None
+    if req is not None:
+        host = req.headers.get("host")
+        if host:
+            scheme = req.headers.get("x-forwarded-proto") or "http"
+            return f"{scheme}://{host}"
+    return str(db.get_setting("public_base_url", "") or "http://127.0.0.1:8770").rstrip("/")
 
 
 # ---------------- 告警 / Webhook / 备份 ----------------
