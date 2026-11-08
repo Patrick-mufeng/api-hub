@@ -6,11 +6,14 @@ import { select } from '../select.js';
 export const title = '日志';
 export const fill = true;   // 撑满视口高度，内部滚动
 
-const TYPES = [['', '全部类型'], ['round', '轮次'], ['collect', '采集'], ['vault', '收藏'], ['sub', '订阅'], ['alert', '告警'], ['error', '错误'], ['system', '系统']];
+const TYPES = [['', '全部类型'], ['round', '轮次'], ['collect', '采集'], ['vault', '收藏'],
+  ['sub', '订阅'], ['import', '导入'], ['export', '导出'],
+  ['alert', '告警'], ['error', '错误'], ['system', '系统']];
 const LEVELS = [['', '全部级别'], ['info', 'info'], ['warn', 'warn'], ['critical', 'critical']];
 
 const TYPE_COLOR = {
   round: '#4E8FD8', collect: '#48C4B4', vault: '#6D5BD0', sub: '#8B7BE8',
+  import: '#48C4B4', export: '#F5A93E',
   alert: '#F5A93E', error: '#E87A8A', system: '#8B92A6',
 };
 const DOT_COLOR = { info: '#78C0F0', warn: '#F5A93E', critical: '#E87A8A' };

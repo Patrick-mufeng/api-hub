@@ -35,7 +35,11 @@ CREATE TABLE IF NOT EXISTS nodes (
   pass_streak  INTEGER DEFAULT 0,
   fail_streak  INTEGER DEFAULT 0,
   last_alive_at REAL DEFAULT 0,
-  last_error   TEXT DEFAULT ''
+  last_error   TEXT DEFAULT '',
+  -- 测速结果（speed.py 写入）。这两列必须建表时就有：全新库第一次打开
+  -- 节点池列表会 SELECT speed_kbps，列不存在直接 500
+  speed_kbps   INTEGER,
+  speed_ts     REAL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_nodes_fav ON nodes(fav_status);
 CREATE INDEX IF NOT EXISTS idx_nodes_alive ON nodes(alive);
@@ -183,9 +187,18 @@ def conn() -> sqlite3.Connection:
     return c
 
 
+def _migrate(c) -> None:
+    """给老库补新增列（SQLite 加列是轻量且幂等的操作）。"""
+    cols = {r[1] for r in c.execute("PRAGMA table_info(nodes)")}
+    for name, ddl in (("speed_kbps", "INTEGER"), ("speed_ts", "REAL DEFAULT 0")):
+        if name not in cols:
+            c.execute(f"ALTER TABLE nodes ADD COLUMN {name} {ddl}")
+
+
 def init():
     with conn() as c:
         c.executescript(SCHEMA)
+        _migrate(c)
         for k, v in DEFAULT_SETTINGS.items():
             c.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)", (k, str(v)))
         if not c.execute("SELECT COUNT(*) FROM targets").fetchone()[0]:

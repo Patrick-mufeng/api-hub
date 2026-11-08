@@ -251,6 +251,10 @@ def _singbox_outbound(p: dict) -> dict | None:
         o = {**base, "type": "trojan", "password": p.get("password", "")}
     elif t in ("hysteria2", "hy2"):
         o = {**base, "type": "hysteria2", "password": p.get("password") or p.get("auth", "")}
+        # obfs（salamander）不写出去，客户端那边就连不上：sing-box 需要
+        # 显式的 obfs 块，不是从密码里猜出来的
+        if p.get("obfs"):
+            o["obfs"] = {"type": p["obfs"], "password": p.get("obfs-password", "")}
     elif t == "tuic":
         o = {**base, "type": "tuic", "uuid": p.get("uuid", ""),
              "password": p.get("password", "")}

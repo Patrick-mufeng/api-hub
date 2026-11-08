@@ -2,6 +2,7 @@
 import { api, ccCell, debounce, el, flag, fmtAgo, fmtTimeSec, FAV_LABEL, latBadge, targetIcon } from '../core.js';
 import { VTable } from '../vtable.js';
 import { drawer, toast } from '../ui.js';
+import { openExport } from '../export.js';
 import { select } from '../select.js';
 
 export const title = '节点池';
@@ -57,9 +58,37 @@ export async function render(host, ctx) {
       el('span', { class: 'small faint' }, `${(d.nodes || []).length.toLocaleString()} 个节点`),
       el('span', { class: 'spacer' }),
       importBtn(),
+      exportBtn(),
       dupBtn(),
       batchBtn(),
     );
+  }
+
+  // ---- 文件读取：对方发来的导出文件直接选，不用来回粘贴 ----
+  function fileBtn() {
+    const input = el('input', {
+      type: 'file',
+      accept: '.json,.yaml,.yml,.txt,.conf,.csv,application/json,text/plain',
+      style: { display: 'none' },
+    });
+    input.addEventListener('change', async () => {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      try {
+        const text = await f.text();
+        // 找出抽屉里那个 textarea（与输入框同一 body 内）
+        const ta = input.closest('.drawer-body').querySelector('textarea');
+        if (ta) ta.value = text;
+        toast('已读取 ' + f.name + '（' + Math.max(1, Math.round(f.size / 1024)) + ' KB），点「导入」入库', 'ok', 3200);
+      } catch (e) {
+        toast('读取失败：' + e.message, 'err');
+      } finally {
+        input.value = '';   // 允许再次选同一个文件
+      }
+    });
+    return el('span', {},
+      input,
+      el('button', { class: 'btn', onclick: () => input.click() }, '选择文件'));
   }
 
   // ---- 手动导入：粘贴分享链接 / 订阅 / Clash YAML ----
@@ -71,11 +100,10 @@ export async function render(host, ctx) {
           const ta = el('textarea', {
             class: 'input mono', rows: '10',
             placeholder: [
-              '支持以下任意一种：',
-              '  · 分享链接（一行一个）：vmess:// vless:// trojan:// ss:// hy2:// tuic://',
-              '  · base64 编码的订阅内容（直接整段粘贴）',
-              '  · Clash / mihomo YAML（含 proxies 段）',
-              '  · 单个 proxy 的 JSON',
+              '直接粘贴内容，或点下方「选择文件」读取别人发来的导出文件。支持：',
+              '  · API-HUB 节点包 .json（无损，推荐）',
+              '  · 分享链接 vmess:// vless:// trojan:// ss:// hy2:// tuic://',
+              '  · base64 订阅 · Clash YAML · sing-box JSON · 本工具导出的 CSV',
             ].join('\n'),
             style: { width: '100%', minHeight: '180px', resize: 'vertical', fontFamily: 'var(--mono)', fontSize: '11.5px' },
           });
@@ -90,12 +118,17 @@ export async function render(host, ctx) {
               try {
                 const r = await api('/api/nodes/import', { method: 'POST', body: { text } });
                 result.innerHTML = '';
-                result.append(
+                // 注意：原生 append() 会把 null 变成字符串 "null" 显示出来，
+                // 所以条件项先 filter 掉再 append（原来这里会多出一个 "null"）
+                result.append(...[
                   el('span', { class: 'badge b-green' }, '新增 ' + r.added),
-                  ' ',
                   el('span', { class: 'badge b-blue' }, '重复 ' + r.dup),
-                  ' ',
-                  r.bad ? el('span', { class: 'badge b-red' }, '无效 ' + r.bad) : null);
+                  r.bad ? el('span', { class: 'badge b-red' }, '无效 ' + r.bad) : null,
+                  r.source_format
+                    ? el('span', { class: 'badge b-gray', title: '自动识别的输入格式' },
+                        r.source_format)
+                    : null,
+                ].filter(Boolean));
                 toast(r.msg, r.added ? 'ok' : 'warn');
                 if (r.added) { ta.value = ''; setTimeout(() => load(), 400); }
               } catch (e) {
@@ -114,12 +147,49 @@ export async function render(host, ctx) {
                 '同一节点会被自动去重（按协议 + 服务器 + 端口 + 凭据指纹），不会重复入库'),
               result),
             el('div', { class: 'drawer-sec' },
-              el('div', { style: { display: 'flex', gap: '8px' } },
+              el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+                fileBtn(),
                 btn,
                 el('button', { class: 'btn', onclick: () => { ta.value = ''; result.innerHTML = ''; } }, '清空'))));
         });
       },
     }, '导入');
+  }
+
+  // ---- 导出：当前筛选 / 存活 / 收藏 / 勾选 ----
+  function exportBtn() {
+    return el('button', {
+      class: 'btn sm primary', title: '把节点导出成文件，别人拿去就能导入',
+      onclick: () => {
+        const sel = [...state.selected];
+        openExport({
+          scopes: [
+            { key: 'view', label: '当前筛选结果', desc: filterDesc() },
+            { key: 'alive', label: '全部存活', desc: '本轮实测能连通的所有节点' },
+            { key: 'vault', label: '收藏库', desc: '自动收藏 + 手动锁定' },
+          ],
+          view: { ...filters },
+          ids: sel,
+        });
+      },
+    }, state.selected.size ? `导出 (${state.selected.size})` : '导出');
+  }
+
+  // 当前筛选条件的人话描述，导出时用来确认「导的就是我看到的这批」
+  function filterDesc() {
+    const bits = [];
+    if (filters.alive === '1') bits.push('仅存活');
+    if (filters.alive === '0') bits.push('仅死亡');
+    if (filters.fav === '1') bits.push('收藏中');
+    if (filters.fav === 'banned') bits.push('已屏蔽');
+    if (filters.cc) bits.push('国家 ' + filters.cc);
+    if (filters.type) bits.push('协议 ' + filters.type);
+    if (filters.target) {
+      const t = (state.data.targets || []).find(x => String(x.id) === String(filters.target));
+      bits.push('连通 ' + (t ? t.name : filters.target));
+    }
+    if (filters.q) bits.push('关键词「' + filters.q + '」');
+    return bits.length ? bits.join(' · ') : '未设筛选，导出节点池全部节点（含死节点）';
   }
 
   // ---- 重复节点检测 ----

@@ -23,7 +23,11 @@ DEFAULT_TIMEOUT = 12
 
 
 def _ensure_columns():
-    """给 nodes 表补测速字段（SQLite 加列是轻量操作）"""
+    """给 nodes 表补测速字段。
+
+    正常路径由 db.init() 的 _migrate() 完成；这里保留一份幂等兜底，
+    覆盖「进程没重启、代码已更新」的场景。两处都只做 IF NOT EXISTS 语义。
+    """
     with db.conn() as c:
         cols = {r[1] for r in c.execute("PRAGMA table_info(nodes)")}
         if "speed_kbps" not in cols:

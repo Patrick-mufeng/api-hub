@@ -1,6 +1,7 @@
 // ============ 收藏库：稳定资产列表 ============
 import { FAV_LABEL, api, el, flagImg, fmtAgo, fmtTime, targetIcon } from '../core.js';
 import { toast } from '../ui.js';
+import { openExport } from '../export.js';
 import { enter } from '../motion.js';
 import { onTick } from '../shell.js';
 
@@ -161,6 +162,15 @@ async function refresh(wrap) {
       el('h3', {}, '全部收藏'), countEl),
     el('span', { class: 'spacer' }),
     search, segWrap,
+    el('button', {
+      class: 'btn sm primary', title: '把收藏库导出成文件，别人拿去就能导入',
+      onclick: () => openExport({
+        scopes: [
+          { key: 'vault', label: '全部收藏', desc: '自动收藏 + 手动锁定' },
+          { key: 'alive', label: '全部存活', desc: '本轮实测能连通的所有节点' },
+        ],
+      }),
+    }, '导出'),
     el('button', {
       class: 'btn sm', title: '对当前收藏节点做下载测速（约 2MB/节点）',
       onclick: async (e) => {

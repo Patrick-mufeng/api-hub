@@ -2,9 +2,7 @@
 """FastAPI 路由 v3：REST API + 订阅下载 + 静态前端"""
 from __future__ import annotations
 
-import base64
 import json
-import yaml
 import shutil
 import time
 from pathlib import Path
@@ -12,7 +10,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import db, engine, notify, scheduler, subs, vault, collect, parser, speed, qr
+from . import db, engine, export as nodexport, notify, scheduler, subs, vault, collect, parser, speed, qr
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="subhub v3", docs_url=None, redoc_url=None)
@@ -117,28 +115,8 @@ def overview():
 @app.get("/api/nodes")
 def list_nodes(alive: str = "", fav: str = "", cc: str = "", type: str = "",
                target: int = 0, q: str = "", sort: str = "best", dir: str = "asc"):
-    where, args = [], []
-    if alive == "1":
-        where.append("alive=1")
-    elif alive == "0":
-        where.append("alive=0")
-    if fav == "1":
-        where.append("fav_status IN ('active','locked')")
-    elif fav == "banned":
-        where.append("fav_status='banned'")
-    if cc:
-        where.append("cc=?")
-        args.append(cc.upper())
-    if type:
-        where.append("type=?")
-        args.append(type)
-    if target:
-        where.append("CAST(per_target AS TEXT) LIKE ?")
-        args.append(f'%"{target}": {{"ok": 1%')
-    if q:
-        where.append("(name LIKE ? OR server LIKE ?)")
-        args += [f"%{q}%", f"%{q}%"]
-    w = ("WHERE " + " AND ".join(where)) if where else ""
+    w, args = nodexport.node_where(alive=alive, fav=fav, cc=cc, type=type,
+                                   target=target, q=q)
     sort_col = {"best": "best_latency", "checked": "last_checked", "name": "name",
                 "streak": "pass_streak"}.get(sort, "best_latency")
     d = "DESC" if dir == "desc" else "ASC"
@@ -168,88 +146,22 @@ def list_nodes(alive: str = "", fav: str = "", cc: str = "", type: str = "",
 
 @app.post("/api/nodes/import")
 async def nodes_import(req: Request):
-    """手动导入：粘贴分享链接 / 订阅内容 / 单条 JSON，无需等 TG 采集。
+    """手动导入：粘贴分享链接 / 订阅内容 / Clash YAML / 导出包，无需等 TG 采集。
 
-    支持：
-      - 单条或多条分享链接（vmess:// vless:// trojan:// ss:// hy2:// tuic://）
-      - base64 编码的订阅内容（自动识别）
-      - Clash YAML 的 proxies 段
-      - 原始 JSON（proxy dict）
-    返回去重后的新增数量与被拒数量。
+    支持的形态由 app.export.parse_import 统一识别，前端「导入」与
+    「导出 → 对方导入」走的是同一条解析链，避免两边口径不一致。
     """
     b = await req.json()
     text = (b.get("text") or "").strip()
     if not text:
         raise HTTPException(400, "内容为空")
 
-    uris: list[str] = []
-    # 1) 直接是链接
-    if "://" in text and not text.startswith("{"):
-        uris = parser.URI_RE.findall(text)
-        # 可能是 base64 订阅
-        if not uris:
-            try:
-                dec = base64.b64decode(text + "=" * (-len(text) % 4)).decode("utf-8", "ignore")
-                uris = parser.URI_RE.findall(dec)
-            except Exception:
-                pass
-    # 2) JSON / Clash YAML
-    if not uris:
-        if text.startswith("{"):
-            try:
-                obj = json.loads(text)
-                if isinstance(obj, dict) and "proxies" in obj:
-                    for pr in obj["proxies"]:
-                        u = parser.to_link(pr)
-                        if u:
-                            uris.append(u)
-                elif isinstance(obj, list):
-                    for pr in obj:
-                        u = parser.to_link(pr)
-                        if u:
-                            uris.append(u)
-                else:
-                    u = parser.to_link(obj)
-                    if u:
-                        uris.append(u)
-            except Exception:
-                pass
-        else:
-            # 3) 当作 base64 再试一次
-            try:
-                dec = base64.b64decode(text + "=" * (-len(text) % 4)).decode("utf-8", "ignore")
-                uris = parser.URI_RE.findall(dec)
-            except Exception:
-                pass
-            # 4) Clash YAML
-            if not uris:
-                try:
-                    obj = yaml.safe_load(text)
-                    for pr in (obj or {}).get("proxies") or []:
-                        u = parser.to_link(pr)
-                        if u:
-                            uris.append(u)
-                except Exception:
-                    pass
-
-    if not uris:
+    proxies, kind = nodexport.parse_import(text)
+    if not proxies:
         raise HTTPException(400, "没解析出任何节点，请检查格式")
 
-    # 解析 → 去重 → 入库
-    found: dict[str, tuple[str, dict]] = {}
-    bad = 0
-    for u in uris:
-        p = parser.parse_uri(u)
-        if not p:
-            bad += 1
-            continue
-        ok, _msg = parser.validate_proxy(p)
-        if not ok:
-            bad += 1
-            continue
-        fp = parser.fingerprint(p)
-        if fp not in found:
-            found[fp] = (u, p)
+    # 解析 → 校验 → 指纹去重（逐条校验，坏节点只计数不拖垮整批）
+    found, bad = nodexport.collect_valid(proxies)
 
     with db.conn() as c:
         existing = {r["fp"] for r in c.execute("SELECT fp FROM nodes")}
@@ -259,14 +171,14 @@ async def nodes_import(req: Request):
     added = 0
     if new_fps:
         # 地理定位（命中缓存则秒回）
-        servers = [str(found[fp][1].get("server") or "") for fp in new_fps]
+        servers = [str(found[fp].get("server") or "") for fp in new_fps]
         try:
             geo = collect.geo_lookup(servers, lambda m: None)
         except Exception:
             geo = {}
         with db.conn() as c:
             for fp in new_fps:
-                u, p = found[fp]
+                p = found[fp]
                 name = str(p.get("name") or p["type"])[:60]
                 cc = geo.get(str(p.get("server") or ""), "")
                 try:
@@ -275,16 +187,76 @@ async def nodes_import(req: Request):
                            source_id,first_seen,last_seen)
                            VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
                         (fp, name, p["type"], str(p.get("server") or ""),
-                         parser.clean_port(p.get("port")), cc, u[:2000],
+                         parser.clean_port(p.get("port")),
+                         cc, (parser.to_link(p) or "")[:2000],
                          json.dumps(p, ensure_ascii=False), 0, time.time(), time.time()))
                     added += 1
                 except Exception:
                     pass
             c.commit()
     if added:
-        db.log_event("import", f"手动导入 {added} 个节点", "ok")
+        db.log_event("import", f"手动导入 {added} 个节点（{kind}）", "ok")
     return {"ok": True, "added": added, "dup": dup, "bad": bad,
-            "total": len(uris), "msg": f"新增 {added} · 重复 {dup} · 无效 {bad}"}
+            "total": len(proxies), "source_format": kind,
+            "msg": f"新增 {added} · 重复 {dup} · 无效 {bad}"}
+
+
+# ---------------- 导出（一次性快照文件，给别人导入） ----------------
+@app.get("/api/nodes/export/formats")
+def export_formats():
+    """导出格式清单：无损包 / 各客户端格式 / CSV"""
+    return {"formats": nodexport.format_list()}
+
+
+@app.post("/api/nodes/export/preview")
+async def export_preview(req: Request):
+    """导出前预览：会导出多少个、都是什么协议/国家。"""
+    b = await req.json()
+    ids = [int(i) for i in (b.get("ids") or [])]
+    scope = (b.get("scope") or "alive").strip()
+    filters = dict(b.get("filters") or {})
+    if b.get("limit"):
+        filters["limit"] = int(b["limit"])
+    view = b.get("view") if scope == "view" else None
+    return nodexport.preview(scope="ids" if ids else scope, filters=filters,
+                             ids=ids or None, view=view)
+
+
+@app.post("/api/nodes/export")
+async def nodes_export(req: Request):
+    """按范围导出节点为文件。
+
+    body:
+      scope   alive | all | vault | dead | ids
+      ids     勾选的节点 id（scope=ids 时必填）
+      format  见 /api/nodes/export/formats
+      filters 与订阅一致的过滤：max_latency/min_latency/countries/types/include/exclude/limit
+      limit   额外上限（可选）
+
+    返回文件流，浏览器直接下载；filename 带范围与时间戳，便于对方区分版本。
+    """
+    b = await req.json()
+    fmt = (b.get("format") or "subhub-json").strip()
+    if fmt not in {f["key"] for f in nodexport.format_list()}:
+        raise HTTPException(400, f"不支持的导出格式：{fmt}")
+    scope = (b.get("scope") or "alive").strip()
+    ids = [int(i) for i in (b.get("ids") or [])]
+    filters = dict(b.get("filters") or {})
+    if b.get("limit"):
+        filters["limit"] = int(b["limit"])
+
+    view = b.get("view") if scope == "view" else None
+    nodes = nodexport.select_nodes(
+        scope="ids" if ids else scope, filters=filters, ids=ids or None, view=view)
+    if not nodes:
+        raise HTTPException(400, "当前筛选条件下没有节点可导出")
+
+    body, ct, fname = nodexport.render(fmt, nodes, scope="ids" if ids else scope)
+    db.log_event("export", f"导出 {len(nodes)} 个节点（{fmt}）", "info")
+    return Response(content=body.encode("utf-8"), media_type=ct, headers={
+        "Content-Disposition": f'attachment; filename="{fname}"',
+        "X-Export-Count": str(len(nodes)),
+    })
 
 
 @app.get("/api/nodes/dups")
