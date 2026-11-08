@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from . import db, engine, export as nodexport, notify, scheduler, subs, vault, collect, parser, speed, qr
 
 WEB = Path(__file__).resolve().parent.parent / "web"
-app = FastAPI(title="subhub v3", docs_url=None, redoc_url=None)
+app = FastAPI(title="API-HUB v3", docs_url=None, redoc_url=None)
 
 # 当前请求上下文：二维码接口需要知道对外的 host（局域网扫码）
 from contextvars import ContextVar
@@ -236,7 +236,7 @@ async def nodes_export(req: Request):
     返回文件流，浏览器直接下载；filename 带范围与时间戳，便于对方区分版本。
     """
     b = await req.json()
-    fmt = (b.get("format") or "subhub-json").strip()
+    fmt = nodexport.normalize_format(b.get("format") or "api-hub-json")
     if fmt not in {f["key"] for f in nodexport.format_list()}:
         raise HTTPException(400, f"不支持的导出格式：{fmt}")
     scope = (b.get("scope") or "alive").strip()
@@ -757,7 +757,7 @@ def backup():
     ts = time.strftime("%Y%m%d-%H%M%S")
     dest = db.DATA / "backups"
     dest.mkdir(exist_ok=True)
-    target = dest / f"subhub-{ts}.db"
+    target = dest / f"api-hub-{ts}.db"
     with db.conn() as c:
         c.execute("VACUUM INTO ?", (str(target),))
     db.log_event("system", f"手动备份：{target.name}")

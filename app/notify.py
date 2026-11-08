@@ -32,7 +32,7 @@ def _render(title: str, detail: str, level: str, cfg: dict) -> tuple[str, str]:
         ct = "application/json" if tpl.lstrip().startswith(("{", "[")) else "text/plain"
         return body, ct
     payload = {
-        "source": "subhub",
+        "source": "api-hub",
         "level": level,
         "title": title,
         "detail": detail,
@@ -48,7 +48,7 @@ def push_text(text: str, cfg: dict | None = None) -> dict:
     url = (cfg.get("webhook_url") or "").strip()
     if not url:
         return {"ok": False, "err": "未配置 Webhook"}
-    body = json.dumps({"source": "subhub", "level": "info", "text": text,
+    body = json.dumps({"source": "api-hub", "level": "info", "text": text,
                        "ts": int(time.time())}, ensure_ascii=False)
     return _send(url, body, "application/json", cfg.get("webhook_secret", ""), text[:2000])
 
@@ -72,10 +72,10 @@ def push_alert(alert: dict, cfg: dict | None = None) -> dict:
 
 
 def _send(url: str, body: str, ct: str, secret: str, summary: str) -> dict:
-    headers = {"Content-Type": ct, "User-Agent": "subhub/2.0"}
+    headers = {"Content-Type": ct, "User-Agent": "api-hub/3.0"}
     if secret:
         sig = hmac.new(secret.encode(), body.encode(), hashlib.sha256).hexdigest()
-        headers["X-Subhub-Signature"] = f"sha256={sig}"
+        headers["X-Api-Hub-Signature"] = f"sha256={sig}"
     last_err = ""
     status = 0
     for attempt in range(3):
@@ -106,7 +106,7 @@ def test_webhook(cfg: dict) -> dict:
     url = (cfg.get("webhook_url") or "").strip()
     if not url:
         return {"ok": False, "err": "请先填写 Webhook URL"}
-    body = json.dumps({"source": "subhub", "level": "info", "title": "subhub 测试推送",
+    body = json.dumps({"source": "api-hub", "level": "info", "title": "API-HUB 测试推送",
                        "detail": "如果你看到这条消息，说明 Webhook 配置成功。",
                        "ts": int(time.time())}, ensure_ascii=False)
     return _send(url, body, "application/json", cfg.get("webhook_secret", ""), "测试推送")

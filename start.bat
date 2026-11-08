@@ -1,6 +1,6 @@
 @echo off
 rem ===========================================================================
-rem  subhub launcher  --  start / self-check
+rem  API-HUB launcher  --  start / self-check
 rem
 rem  Usage:
 rem    start.bat            start the server (offers to install deps if missing)
@@ -51,7 +51,7 @@ rem ===========================================================================
 
 :main
 setlocal DisableDelayedExpansion
-title subhub 节点控制台
+title API-HUB 节点工作台
 
 cd /d "%~dp0"
 set "ROOT=%~dp0"
@@ -79,7 +79,7 @@ rem  正常启动
 rem ===========================================================================
 :start
 echo.
-echo   subhub 节点控制台
+echo   API-HUB 节点工作台
 echo   ========================================
 echo.
 
@@ -184,7 +184,7 @@ rem  环境自检
 rem ===========================================================================
 :doctor
 echo.
-echo   subhub 环境自检
+echo   API-HUB 环境自检
 echo   ========================================
 echo.
 echo   编码:
@@ -265,7 +265,7 @@ goto :fail
 
 :fail
 echo.
-if defined SUBHUB_NO_PAUSE goto :end_fail
+if defined APIHUB_NO_PAUSE goto :end_fail
 echo   按任意键关闭窗口 ...
 pause >nul
 :end_fail

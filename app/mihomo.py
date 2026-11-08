@@ -72,7 +72,7 @@ class Mihomo:
             "external-controller": f"127.0.0.1:{self.control_port}",
             "proxies": proxies, "listeners": self.listeners,
         }
-        self.work = Path(tempfile.mkdtemp(prefix="subhub-run-"))
+        self.work = Path(tempfile.mkdtemp(prefix="api-hub-run-"))
         self.ready = False
 
     def port_for(self, i: int) -> int:

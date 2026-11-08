@@ -4,17 +4,17 @@
 为什么不塞进 subs.py：
   订阅是「常驻更新的 URL」，导出是「一次性快照文件」，语义不同。
   订阅必须走 token + filters 的固定配置，导出要允许任意范围（当前筛选结果、
-  勾选的一批、全部存活、收藏库）和额外格式（subhub-json / csv）。
+  勾选的一批、全部存活、收藏库）和额外格式（api-hub-json / csv）。
 
 格式选择的原则——先保证对方客户端能直接吃：
   clash / clash-meta   → Clash Verge、mihomo、FlClash 直接加载
   singbox              → sing-box、Karing、Hiddify 直接加载
   v2ray / v2ray-raw    → base64 订阅 / 明文链接，V2RayN、NekoBox 导入
   surge / quantumult / loon / shadowrocket / trojan  → 对应客户端
-  subhub-json          → 自己人之间传的「无损包」：完整 proxy dict + 测试信息
+  api-hub-json         → 自己人之间传的「无损包」：完整 proxy dict + 测试信息
   csv                  → 表格核对，同时把分享链接列塞进去，也能再导回来
 
-导入优先走 subhub-json 的原生 proxy dict，而不是 to_link→parse_uri 往返：
+导入优先走 api-hub-json 的原生 proxy dict，而不是 to_link→parse_uri 往返：
 后者是有损的（aid=0、skip-cert-verify、部分 grpc 参数会在往返中丢失），
 实测会导致「导进来看着正常、其实少参数连不上」。
 """
@@ -35,8 +35,8 @@ VERSION = 1
 
 # 除 subs 里已有的客户端格式外，导出专用格式
 _EXTRA = {
-    "subhub-json": {
-        "clients": "API-HUB · subhub（保留完整参数与测试信息，互相导入用这个）",
+    "api-hub-json": {
+        "clients": "API-HUB（保留完整参数与测试信息，互相导入用这个）",
         "ext": "json",
         "ctype": "application/json; charset=utf-8",
     },
@@ -51,7 +51,7 @@ _EXTRA = {
 def format_list() -> list[dict]:
     """给前端用的格式清单：无损包排第一，客户端格式居中，csv 收尾。"""
     out = [dict(key=k, label=_EXTRA[k]["clients"].split('（')[0], **_EXTRA[k])
-           for k in ("subhub-json",)]
+           for k in ("api-hub-json",)]
     for k in subs.FORMATS:
         ct, ext = subs.FORMAT_META[k]
         out.append({"key": k, "clients": subs.FORMAT_CLIENTS.get(k, ""),
@@ -60,8 +60,18 @@ def format_list() -> list[dict]:
     return out
 
 
+# 旧键 → 新键。改名后仍要认得出以前导出的包与别人缓存下来的请求体，
+# 否则「昨天能导，今天报不支持的格式」这种回退最伤信任。
+FORMAT_ALIAS = {"subhub-json": "api-hub-json"}
+
+
+def normalize_format(fmt: str) -> str:
+    return FORMAT_ALIAS.get((fmt or "").strip(), (fmt or "").strip())
+
+
 def format_meta(fmt: str) -> tuple[str, str]:
     """返回 (content_type, ext)"""
+    fmt = normalize_format(fmt)
     if fmt in _EXTRA:
         return _EXTRA[fmt]["ctype"], _EXTRA[fmt]["ext"]
     return subs.FORMAT_META.get(fmt, ("text/plain; charset=utf-8", "txt"))
@@ -132,7 +142,7 @@ def select_nodes(scope: str = "alive", filters: dict | None = None,
 
 
 # ---------------- 各格式渲染 ----------------
-def to_subhub_json(nodes: list[dict]) -> str:
+def to_api_hub_json(nodes: list[dict]) -> str:
     """无损节点包：完整 proxy dict + 测试快照 + 目标站点清单。
 
     不走 to_link 往返——分享链接承载不了 aid=0 / skip-cert-verify /
@@ -214,8 +224,8 @@ def render(fmt: str, nodes: list[dict], scope: str = "nodes") -> tuple[str, str,
     ct, ext = format_meta(fmt)
     tag = time.strftime("%Y%m%d-%H%M")
     fname = f"api-hub-{scope}-{tag}.{ext}"
-    if fmt == "subhub-json":
-        return to_subhub_json(nodes), ct, fname
+    if fmt == "api-hub-json":
+        return to_api_hub_json(nodes), ct, fname
     if fmt == "csv":
         # 加 BOM：否则 Excel 打开中文列名是乱码
         return "\ufeff" + to_csv(nodes), ct, fname
@@ -244,7 +254,7 @@ def _parse_json(text: str) -> tuple[list[dict], str]:
     items: list[Any] = []
     if isinstance(doc, dict):
         if isinstance(doc.get("nodes"), list):
-            kind = "subhub-json" if doc.get("format") == MAGIC else "json"
+            kind = "api-hub-json" if doc.get("format") == MAGIC else "json"
             for it in doc["nodes"]:
                 p = _as_proxy(it.get("proxy")) if isinstance(it, dict) else None
                 if p is None:
@@ -376,7 +386,7 @@ def parse_import(text: str) -> tuple[list[dict], str]:
     """把用户给的一段内容解析成 proxy dict 列表，同时返回识别到的格式名。
 
     支持的形态（按优先级）：
-      subhub-json 节点包 / 任意 JSON（nodes[] 或 proxies[] 或单个 proxy）
+      api-hub-json 节点包 / 任意 JSON（nodes[] 或 proxies[] 或单个 proxy）
       Clash / mihomo YAML（proxies 段）
       分享链接（一行一个，或夹在 csv/yaml 文本里）
       base64 订阅内容

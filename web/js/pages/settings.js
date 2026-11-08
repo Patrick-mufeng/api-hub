@@ -157,7 +157,7 @@ export async function render(host, ctx) {
       row(field('来源连败 ≥ 轮', 'alert_source_fails'),
           field('推送冷却（分钟）', 'alert_cooldown_min')),
       el('div', { style: { height: '8px' } }),
-      field('Webhook URL', 'webhook_url', { type: 'text', hint: 'JSON POST，支持 HMAC 签名头 X-Subhub-Signature' }),
+      field('Webhook URL', 'webhook_url', { type: 'text', hint: 'JSON POST，支持 HMAC 签名头 X-Api-Hub-Signature' }),
       row(field('签名密钥', 'webhook_secret', { type: 'text' }),
           el('span')),
       field('消息模板', 'webhook_template', { type: 'text', hint: '占位符 {title} {detail} {level} {time}；留空用默认 JSON' }),
@@ -477,7 +477,7 @@ export async function render(host, ctx) {
             qrBox.append(el('div', { class: 'sub-qr-warn' },
               el('b', {}, '服务未开启局域网访问'),
               el('div', { class: 'xsmall', style: { marginTop: '4px' } },
-                '当前只监听 127.0.0.1，手机无法访问。请用 SUBHUB_HOST=0.0.0.0 重启服务。')));
+                '当前只监听 127.0.0.1，手机无法访问。请用 APIHUB_HOST=0.0.0.0 重启服务。')));
             return;
           }
 

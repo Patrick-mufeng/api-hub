@@ -12,7 +12,7 @@ import { drawer, toast } from './ui.js';
 
 // 与后端 export.format_list() 的 key 一一对应；分组只是展示层的事
 const GROUPS = [
-  { name: '传给别人再导入', hint: '对方也用 API-HUB 时首选：参数不丢，测试结果一起带走', keys: ['subhub-json'] },
+  { name: '传给别人再导入', hint: '对方也用 API-HUB 时首选：参数不丢，测试结果一起带走', keys: ['api-hub-json'] },
   { name: 'Clash 系', hint: 'Clash Verge / mihomo / FlClash 直接加载', keys: ['clash', 'clash-meta'] },
   { name: 'sing-box 系', hint: 'sing-box / Karing / Hiddify 的 JSON 配置', keys: ['singbox'] },
   { name: 'V2Ray 系', hint: 'V2RayN / V2RayNG / NekoBox：base64 订阅或明文链接', keys: ['v2ray', 'v2ray-raw', 'shadowrocket', 'trojan'] },
@@ -22,7 +22,7 @@ const GROUPS = [
 
 // 短标签：技术名对用户没意义，归到「谁在用」上
 const FMT_LABEL = {
-  'subhub-json': 'API-HUB 节点包',
+  'api-hub-json': 'API-HUB 节点包',
   clash: 'Clash YAML',
   'clash-meta': 'Clash Meta YAML',
   singbox: 'sing-box JSON',
@@ -59,7 +59,7 @@ export async function openExport(opts = {}) {
     scopes.unshift({ key: 'ids', label: '仅选中（' + opts.ids.length + '）', desc: '刚才勾选的那批' });
   }
 
-  const state = { scope: scopes[0].key, format: 'subhub-json', busy: false };
+  const state = { scope: scopes[0].key, format: 'api-hub-json', busy: false };
 
   drawer('导出节点', (body, close) => {
     const previewBox = el('div', { class: 'exp-preview' });

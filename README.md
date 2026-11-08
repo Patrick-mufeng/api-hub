@@ -79,7 +79,7 @@ include/exclude 正则）；链接含 token，泄露后到设置页一键重建�
 
 | 格式 | 给谁用 | 能否再导回 |
 |---|---|---|
-| `subhub-json` API-HUB 节点包 | 对方也用本工具 | ✅ 无损，连测试结果一起带走 |
+| `api-hub-json` API-HUB 节点包 | 对方也用本工具 | ✅ 无损，连测试结果一起带走 |
 | `clash` / `clash-meta` | Clash Verge / mihomo / FlClash | ✅（`clash` 会丢弃 REALITY，老内核不支持） |
 | `singbox` | sing-box / Karing / Hiddify | ✅ |
 | `v2ray` / `v2ray-raw` | V2RayN / NekoBox | ✅ |
@@ -114,13 +114,14 @@ include/exclude 正则）；链接含 token，泄露后到设置页一键重建�
 7. **动画把内容卡在不可见**：GSAP 动效带 1.6s 看门狗强制恢复，`?static` 完全关闭动效。
 8. **开发期改了 js/css 不生效**：静态资源带 `Cache-Control: no-cache`，浏览器总是重新验证。
 9. **导出不能走分享链接往返**：`to_link → parse_uri` 会静默丢掉 aid / obfs / skip-cert-verify，
-   导进来的节点看着正常却连不上。节点包（subhub-json）直接存 proxy dict 原件。
+   导进来的节点看着正常却连不上。节点包（api-hub-json）直接存 proxy dict 原件。
 10. **全新库一打节点池就 500**：`speed_kbps` 列原先只在「测速」时才 ALTER 出来，
     新库没测过速就 500。现在这两列进建表语句，另有 `db._migrate()` 给老库补列。
 
 ## 数据
 
-- `data/subhub.db` — SQLite 单文件（设置页可一键 VACUUM 备份到 `data/backups/`）
+- `data/subhub.db` — SQLite 单文件（设置页可一键 VACUUM 备份到 `data/backups/`）。
+  文件名保留旧名 **不是漏改**：改名要动正在使用的库，风险远大于收益；备份文件已按 `api-hub-<时间戳>.db` 命名。
 - `data/geo_cache.json` / `ip_cache.json` — IP 地理与情报缓存
 - 保留策略：node_checks 7 天，事件 30 天，rounds 200 轮，死节点 14 天
 

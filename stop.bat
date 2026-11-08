@@ -1,6 +1,6 @@
 @echo off
 rem ===========================================================================
-rem  subhub stop script
+rem  API-HUB stop script
 rem
 rem  Encoding: UTF-8 without BOM. Same self-restart rule as start.bat --
 rem  cmd reads .bat by byte offset, so the ASCII-only header must come first,
@@ -21,7 +21,7 @@ set "PYTHONUTF8=1"
 if "%~1"=="__u8" shift
 
 echo.
-echo   subhub 停止服务
+echo   API-HUB 停止服务
 echo   ========================================
 
 set "PID="
@@ -80,7 +80,7 @@ goto :fail
 
 :fail
 echo.
-if defined SUBHUB_NO_PAUSE goto :end_fail
+if defined APIHUB_NO_PAUSE goto :end_fail
 echo   按任意键关闭窗口 ...
 pause >nul
 :end_fail
