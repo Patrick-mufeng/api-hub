@@ -22,7 +22,7 @@ data/logs/
 out/
 
 # ---- 设计过程产物 ----
-# web/demos/ 是界面方案评审用的临时 demo，正式前端在 web/css、web/js
+# web/demos/ 是界面方案评审用的临时 demo，正式前端在 web/ui
 web/demos/
 
 # ---- 调研参考项目（别人的仓库，不入库）----

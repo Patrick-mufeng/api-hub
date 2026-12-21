@@ -85,17 +85,30 @@ def recover():
     interval = _next_interval()
     with db.conn() as c:
         last = c.execute("SELECT MAX(started) m FROM rounds").fetchone()["m"] or 0
-        c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('next_run_at',?)",
-                  (str(max(time.time(), last + interval * 60)),))
-        c.commit()
+    _set_next(max(time.time(), last + interval * 60))
+    engine.seed_last_round()
     _log_event("调度器就绪")
 
 
+_next_at: list = [None]     # 下次调度时间。放内存里，读它不用开数据库连接
+
+
 def next_run_at() -> float:
-    try:
-        return float(db.get_setting("next_run_at", 0) or 0)
-    except (TypeError, ValueError):
-        return 0.0
+    """前端每次轮询都要读这个值。调度循环跑在一次性线程里，每 5 秒一个新线程，
+    每次都去查库等于每 5 秒开关一条连接；缓存在进程内，重启时由 recover() 重算。"""
+    if _next_at[0] is None:
+        try:
+            _next_at[0] = float(db.get_setting("next_run_at", 0) or 0)
+        except (TypeError, ValueError):
+            _next_at[0] = 0.0
+    return _next_at[0]
+
+
+def _set_next(ts: float) -> None:
+    _next_at[0] = ts
+    with db.conn() as c:
+        c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('next_run_at',?)", (str(ts),))
+        c.commit()
 
 
 def _loop():
@@ -110,20 +123,14 @@ def _loop():
                 if not allowed:
                     # 不在时段内：不跑，但要把下次时间推到时段开始
                     wait = _secs_until_window(now)
-                    with db.conn() as c:
-                        c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('next_run_at',?)",
-                                  (str(now + wait),))
-                        c.commit()
+                    _set_next(now + wait)
                     _log_event(f"跳过本轮：{why}，推迟到时段开始", "warn")
                 else:
                     try:
                         engine.run_round("schedule")
                     except Exception as e:
                         _log_event(f"调度轮次失败：{type(e).__name__}: {e}", "error")
-                    with db.conn() as c:
-                        c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('next_run_at',?)",
-                                  (str(time.time() + interval * 60),))
-                        c.commit()
+                    _set_next(time.time() + interval * 60)
     except Exception:
         pass
     with _lock:

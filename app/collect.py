@@ -57,14 +57,24 @@ def fetch_feed(url: str) -> list[str]:
 
 
 def collect_sources(sources: list[dict], tg_pages: int, log=lambda m: None) -> tuple[list[str], dict[int, int]]:
-    """并发抓取所有启用来源。返回 (原始链接列表, {source_id: 抓到条数})"""
+    """并发抓取所有启用来源。返回 (原始链接列表, {source_id: 抓到条数})
+
+    并发 10 路：61 个来源实测 6 路要 51 秒，是引擎提速后一轮里最慢的一段。"""
     raw: list[str] = []
     counts: dict[int, int] = {}
-    tg = [s for s in sources if s["kind"] == "tg"]
-    feed = [s for s in sources if s["kind"] == "feed"]
-    if tg:
-        with ThreadPoolExecutor(max_workers=6) as ex:
-            futs = {ex.submit(fetch_tg, s["name"], tg_pages): s for s in tg}
+    groups = (("tg", [s for s in sources if s["kind"] == "tg"]),
+              ("feed", [s for s in sources if s["kind"] == "feed"]))
+    for kind, group in groups:
+        if not group:
+            continue
+
+        def fetch(s, _kind=kind):
+            if _kind == "tg":
+                return fetch_tg(s["name"], tg_pages)
+            return fetch_feed(s["url"] or s["name"])
+
+        with ThreadPoolExecutor(max_workers=10) as ex:
+            futs = {ex.submit(fetch, s): s for s in group}
             for fut in as_completed(futs):
                 s = futs[fut]
                 try:
@@ -73,19 +83,8 @@ def collect_sources(sources: list[dict], tg_pages: int, log=lambda m: None) -> t
                     got = []
                 raw += got
                 counts[s["id"]] = len(got)
-                log(f"TG @{s['name']}: {len(got)} 条")
-    if feed:
-        with ThreadPoolExecutor(max_workers=6) as ex:
-            futs = {ex.submit(fetch_feed, s["url"] or s["name"]): s for s in feed}
-            for fut in as_completed(futs):
-                s = futs[fut]
-                try:
-                    got = fut.result()
-                except Exception:
-                    got = []
-                raw += got
-                counts[s["id"]] = len(got)
-                log(f"订阅 {s['name']}: {len(got)} 条")
+                log(f"TG @{s['name']}: {len(got)} 条" if kind == "tg"
+                    else f"订阅 {s['name']}: {len(got)} 条")
     return raw, counts
 
 

@@ -20,6 +20,10 @@ def apply_round(cfg: dict, round_id: int, queue_event) -> list[tuple[str, int]]:
     in_n = max(1, int(cfg.get("fav_in_rounds", 3)))
     out_n = max(1, int(cfg.get("fav_out_rounds", 3)))
     hard_sec = max(1, int(cfg.get("fav_hard_days", 7))) * 86400
+    # 达标的定义由设置决定：默认全部目标连通；放宽后是「至少 N 个」。
+    # pass_streak 在引擎落库时已按同一口径累计，这里只管文案。
+    min_t = int(cfg.get("fav_min_targets", 0) or 0)
+    how = "全部目标连通" if not min_t else f"至少 {min_t} 个目标连通"
     now = time.time()
     moves: list[tuple[str, int]] = []
 
@@ -30,8 +34,8 @@ def apply_round(cfg: dict, round_id: int, queue_event) -> list[tuple[str, int]]:
             (in_n,)).fetchall()
         for r in rows:
             c.execute("UPDATE nodes SET fav_status='active',fav_reason=?,fav_since=? WHERE id=?",
-                      (f"连续 {in_n} 轮全部目标连通", now, r["id"]))
-            queue_event(f"自动收藏 {r['name']}（连续 {in_n} 轮全部目标连通）", "info", r["id"])
+                      (f"连续 {in_n} 轮{how}", now, r["id"]))
+            queue_event(f"自动收藏 {r['name']}（连续 {in_n} 轮{how}）", "info", r["id"])
             moves.append((r["name"], 1))
 
         # 移出：active 且连败达到阈值
@@ -90,4 +94,6 @@ def set_fav(node_id: int, action: str) -> tuple[bool, str]:
         c.execute("INSERT INTO events(ts,type,level,node_id,message) VALUES(?,?,?,?,?)",
                   (now, "vault", "info", node_id, msg))
         c.commit()
+    from . import engine      # 延迟导入：engine 依赖本模块
+    engine.touch()            # 收藏变了，通知前端刷新
     return True, msg

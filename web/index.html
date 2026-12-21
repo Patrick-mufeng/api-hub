@@ -1,35 +1,45 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>API-HUB · 节点工作台</title>
-<link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
-<link rel="stylesheet" href="/css/tokens.css?v=nq7exp01">
-<link rel="stylesheet" href="/css/base.css?v=nq7exp01">
-<link rel="stylesheet" href="/css/layout.css?v=nq7exp01">
-<link rel="stylesheet" href="/css/components.css?v=nq7exp01">
-<link rel="stylesheet" href="/css/pages.css?v=nq7exp01">
-<style>
-@font-face{font-family:Inter;src:url(/assets/fonts/inter-latin-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap}
-@font-face{font-family:'JetBrains Mono';src:url(/assets/fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2');font-weight:100 800;font-display:swap}
-@font-face{font-family:'Space Grotesk';src:url(/assets/fonts/space-grotesk-latin-wght-normal.woff2) format('woff2');font-weight:300 700;font-display:swap}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F3F4F6">
+  <meta name="description" content="API-HUB 节点工作台：采集节点、逐个站点实测、自动收藏、按客户端分发订阅">
+  <title>API-HUB · 节点工作台</title>
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/ui/tokens.css">
+  <link rel="stylesheet" href="/ui/app.css">
+  <link rel="stylesheet" href="/ui/runs.css">
+  <!--
+    ?static：关掉所有动效（给不喜欢动效的人，和自动化截图用）
+    ?theme=dark|light：这次打开用哪个外观（不改记住的偏好）
+    主题要在样式生效前定好，否则深色用户每次打开都会先闪一下浅色。
+  -->
+  <script>
+    (function () {
+      var root = document.documentElement, q = new URLSearchParams(location.search);
+      if (q.has('static')) root.classList.add('static');
+      var theme = q.get('theme');
+      if (theme !== 'dark' && theme !== 'light') {
+        try { theme = localStorage.getItem('apihub.theme'); } catch (e) { /* 读不了（隐私模式）：用默认的浅色 */ }
+      }
+      if (theme === 'dark' || theme === 'light') root.dataset.theme = theme;
+    })();
+  </script>
 </head>
 <body>
-<div id="app" class="app">
-  <aside class="sidebar" id="sidebar"></aside>
-  <main class="main">
-    <header class="topbar" id="topbar"></header>
-    <section class="page" id="page"></section>
-  </main>
-</div>
-<div id="layer"></div>
-<script>
-// GSAP 需在模块前就位；动效可通过 ?static 全局关闭
-window.__STATIC__ = new URLSearchParams(location.search).has('static');
-</script>
-<script src="/assets/vendor/gsap.min.js"></script>
-<script type="module" src="/js/app.js?v=nq7exp01"></script>
+  <!-- 白色外壳：左边侧栏，右边灰色内容井（顶栏 + 页面） -->
+  <div class="shell">
+    <aside id="sidebar" class="side"></aside>
+    <div class="well">
+      <header id="topbar" class="topbar"></header>
+      <main id="page" class="page"></main>
+    </div>
+  </div>
+  <!-- 抽屉、弹窗、提示都挂在这里，位于外壳之外 -->
+  <div id="layer"></div>
+  <!-- GSAP 要在模块之前就位（动效辅助模块会在 import 时读 window.gsap） -->
+  <script src="/assets/vendor/gsap.min.js"></script>
+  <script type="module" src="/ui/main.js"></script>
 </body>
 </html>

@@ -1,0 +1,187 @@
+/* ==========================================================================
+   页面：运行
+   这一页的节奏：窄状态条 → 大块「这一轮的去向」→ 两组两栏卡。
+   唯一用重色的是「可用」那一步和最后那个不到 1% 的转化率——
+   其余一律白卡灰字，让那条断崖自己跳出来。
+   ========================================================================== */
+
+/* ---------- ① 状态条：一行说清在不在跑 ---------- */
+.rs {
+  display: flex; flex-direction: column;
+  background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-card);
+}
+.rs-row { display: flex; align-items: center; gap: var(--sp-3); padding: 12px 18px; min-width: 0; }
+.rs-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; flex: 1 1 auto; }
+.rs-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+.rs-dot.busy { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); animation: rs-pulse 1.4s var(--ease) infinite; }
+@keyframes rs-pulse { 50% { opacity: .4; } }
+.rs-title { font-size: var(--fs-14); font-weight: 700; letter-spacing: -.005em; white-space: nowrap; }
+.rs-sub { font-size: var(--fs-13); color: var(--ink-2); }
+.rs-prog-lab { flex: none; font-size: var(--fs-12); font-weight: 600; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.rs-acts { display: flex; align-items: center; gap: 8px; flex: none; }
+/* 进度轨贴在状态条底边：只占 3px，不抢高度 */
+.rs-prog { height: 3px; margin: 0 18px 0; border-radius: 2px; background: var(--canvas); overflow: hidden; }
+.rs-prog-bar { height: 100%; }
+.rs-prog-bar > i {
+  display: block; height: 100%; border-radius: inherit; background: var(--accent);
+  transform: scaleX(0); transform-origin: left center;
+  transition: transform var(--t-enter) var(--ease);
+}
+
+/* ---------- ② 主角：这一轮的去向 ---------- */
+.rhero { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-card); }
+.rhero-hd { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 16px 20px 0; }
+.rhero-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.rhero-title span { font-size: var(--fs-16); font-weight: 700; letter-spacing: -.005em; }
+.rhero-title b { font-size: var(--fs-13); font-weight: 600; color: var(--ink-2); }
+.rhero-meta { margin-left: auto; font-size: var(--fs-12); color: var(--ink-3); }
+
+/* 五步并排：大数字在上面，名称、留存条、留存率在下面 */
+.rflow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 14px 20px 4px; }
+.rf-step { position: relative; min-width: 0; padding: 0 16px 0 0; }
+/* 每一步之间一条极细的竖线，像报表的栏目分隔，不是卡片 */
+.rf-step + .rf-step { padding-left: 16px; border-left: 1px solid var(--line); }
+.rf-num {
+  font-size: 30px; font-weight: 700; letter-spacing: -.025em; line-height: 1.1;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.rf-lab { margin-top: 6px; font-size: var(--fs-13); font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 留存条：这里是全页唯一需要「看清落差」的地方，所以给足高度（6px），
+   并且用深墨色填充——它是数据本身，不是装饰 */
+.rf-bar { position: relative; height: 6px; margin-top: 10px; border-radius: 3px; background: var(--canvas); overflow: hidden; }
+.rf-bar > i {
+  display: block; height: 100%; border-radius: inherit;
+  background: var(--ink-2);
+  transform-origin: left center; transition: transform var(--t-view) var(--ease);
+}
+.rf-sub { margin-top: 7px; font-size: var(--fs-12); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 最后一步（可用）是这条断崖的落点：数字和条都用主色，是全页唯一的重色 */
+.rf-final .rf-num { color: var(--ok-ink); }
+.rf-final .rf-bar > i { background: var(--ok); }
+.rf-final .rf-sub { color: var(--ok-ink); }
+
+.rhero-ft {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin-top: 10px; padding: 11px 20px 13px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-13); color: var(--ink-2);
+}
+.rhero-rate {
+  margin-left: auto; font-size: var(--fs-13); font-weight: 700;
+  color: var(--ok-ink); font-variant-numeric: tabular-nums;
+  padding: 2px 8px; border-radius: var(--r-pill); background: var(--ok-soft);
+}
+
+/* ---------- ③ 两栏 ---------- */
+/* 两栏各自按内容取高。走势卡是固定高的图（176px），硬拉到和站点卡一样高，
+   只会在图下面铺一块空白；两栏顶端对齐、底部各随内容，比拉齐更干净。 */
+.rgrid { display: grid; gap: var(--gap); margin-top: var(--gap); align-items: start; }
+.rgrid > * { min-width: 0; }
+.rg-7, .rg-5 { min-width: 0; }
+@container (min-width: 860px) {
+  .rgrid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+}
+
+/* 走势卡顶上的三格摘要 */
+.tstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 4px; margin-bottom: var(--sp-4); border-radius: var(--r-md); background: var(--canvas); }
+.ts { min-width: 0; padding: 8px 11px; }
+.ts-lab { font-size: var(--fs-12); color: var(--ink-3); }
+.ts-val { margin-top: 1px; font-size: var(--fs-16); font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.ts-sub { margin-top: 1px; font-size: var(--fs-12); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 站点连通：图标 + 名称 + 条 + 百分比 */
+.sites { display: flex; flex-direction: column; gap: 11px; padding: var(--sp-2) 18px 16px; }
+.site-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) minmax(70px, 26%) 42px; align-items: center; gap: 10px; }
+.site-ico { display: grid; place-items: center; }
+.site-name { min-width: 0; }
+.site-name b { display: block; font-size: var(--fs-13); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.site-name span { display: block; font-size: var(--fs-12); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.site-pct { text-align: right; font-size: var(--fs-13); font-variant-numeric: tabular-nums; color: var(--ink-2); }
+
+/* ---------- 轮次清单 ---------- */
+.rlist { display: flex; flex-direction: column; max-height: 430px; overflow-y: auto; }
+.rrow {
+  display: grid; grid-template-columns: 128px 84px 50px minmax(0, 1fr) 46px 16px;
+  align-items: center; gap: var(--sp-3); width: 100%;
+  padding: 9px 18px; font-size: var(--fs-13); text-align: left;
+  border-bottom: 1px solid var(--line);
+  transition: background var(--t-fast) var(--ease);
+}
+.rrow:last-child { border-bottom: 0; }
+.rrow:hover:not(.rhead) { background: var(--surface-2); }
+.rrow > span, .rrow > b { min-width: 0; }
+.rrow-id { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rrow-id .tag { height: 18px; padding: 0 6px; font-size: 11px; }
+.ta-r { text-align: right; justify-self: end; }
+.rrow-go { display: grid; place-items: center; color: var(--ink-4); }
+.rhead { position: sticky; top: 0; z-index: 1; cursor: default; background: var(--surface); font-size: var(--fs-12); font-weight: 600; color: var(--ink-2); }
+.rhead:hover { background: var(--surface); }
+.rfun { display: flex; align-items: center; gap: 5px; font-size: var(--fs-12); font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; min-width: 0; }
+.rfun i { font-style: normal; color: var(--ink-4); }
+
+/* ---------- 事件流 ---------- */
+.evb { display: flex; flex-direction: column; max-height: 430px; overflow-y: auto; }
+.evrow {
+  display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 10px;
+  align-items: start; padding: 9px 18px; border-bottom: 1px solid var(--line);
+}
+.evrow:last-child { border-bottom: 0; }
+.evdot { width: 6px; height: 6px; margin-top: 7px; border-radius: 50%; background: var(--ink-4); }
+.evrow-warn .evdot { background: var(--warn); }
+.evrow-critical .evdot { background: var(--danger); }
+.evmain { min-width: 0; }
+.evtop { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.evtype { font-size: var(--fs-12); font-weight: 600; color: var(--ink-2); }
+.evtop .tag { height: 18px; padding: 0 6px; font-size: 11px; }
+.evround {
+  height: 18px; padding: 0 6px; border-radius: var(--r-sm);
+  font-size: 11px; font-weight: 600; color: var(--accent-ink); background: var(--accent-soft);
+  transition: background var(--t-fast) var(--ease);
+}
+.evround:hover { background: var(--accent-soft-2); }
+.evtime { margin-left: auto; font-size: var(--fs-12); color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.evmsg { margin-top: 2px; font-size: var(--fs-13); line-height: 1.55; color: var(--ink-2); overflow-wrap: anywhere; }
+.evrow-critical .evmsg { color: var(--ink); }
+
+/* ---------- 响应式 ---------- */
+/* 五步在中等宽度下折成「数字 + 名称」两列一行，条和留存率保留 */
+@container (max-width: 860px) {
+  .rflow { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 16px; }
+  /* 折行后第 4 格不能还留着左边框的「第一列」样式 */
+  .rf-step:nth-child(4) { border-left: 0; padding-left: 0; }
+  .rf-num { font-size: 24px; }
+}
+@container (max-width: 560px) {
+  .rs-row { flex-wrap: wrap; padding: 11px 14px; }
+  .rs-acts { width: 100%; }
+  .rs-acts .btn { flex: 1 1 auto; }
+  .rs-prog { margin: 0 14px; }
+  .rhero-hd, .rflow, .rhero-ft { padding-left: 14px; padding-right: 14px; }
+  .rflow { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+  .rf-step:nth-child(4) { border-left: 1px solid var(--line); padding-left: 16px; }
+  .rf-step:nth-child(3), .rf-step:nth-child(5) { border-left: 1px solid var(--line); padding-left: 16px; }
+  .rf-step:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .rf-num { font-size: 21px; }
+  .rf-lab { font-size: var(--fs-12); }
+  .site-row { grid-template-columns: 18px minmax(0, 1fr) 40px; grid-template-areas: "ico name pct" "bar bar bar"; row-gap: 6px; }
+  .site-ico { grid-area: ico; }
+  .site-name { grid-area: name; }
+  .site-pct { grid-area: pct; }
+  .site-row .hbar-track { grid-area: bar; }
+  .sites { padding-left: 14px; padding-right: 14px; }
+  .rrow { grid-template-columns: 112px minmax(0, 1fr) 42px 16px; padding-left: 14px; padding-right: 14px; }
+  .rrow .hide-s { display: none; }
+  .evrow { padding-left: 14px; padding-right: 14px; }
+  .evtime { margin-left: 0; width: 100%; }
+}
+
+/* ---------- 动效降级 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .rs-dot.busy { animation: none; }
+  .rf-bar > i { transition: none; }
+  .rs-prog-bar > i { transition: none; }
+}
+html.static .rs-dot.busy { animation: none; }
+html.static .rf-bar > i { transition: none; }
+html.static .rs-prog-bar > i { transition: none; }

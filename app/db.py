@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
+import threading
 import time
 from pathlib import Path
 
@@ -44,6 +46,7 @@ CREATE TABLE IF NOT EXISTS nodes (
 CREATE INDEX IF NOT EXISTS idx_nodes_fav ON nodes(fav_status);
 CREATE INDEX IF NOT EXISTS idx_nodes_alive ON nodes(alive);
 CREATE INDEX IF NOT EXISTS idx_nodes_cc ON nodes(cc);
+CREATE INDEX IF NOT EXISTS idx_nodes_type ON nodes(type);
 
 CREATE TABLE IF NOT EXISTS targets (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -151,14 +154,22 @@ DEFAULT_SETTINGS = {
     "sched_window_start": 2,
     "sched_window_end": 6,
     "prescreen_timeout": 3.0,
-    "test_concurrency": 40,
+    # 矩阵测试的全局在途请求数（旧键 test_concurrency 是「线程数」，量纲不同，不复用）
+    "probe_concurrency": 400,
+    # 每秒最多发起多少次请求。Windows 上临时端口只有 16,384 个、TIME_WAIT 要 4 分钟，
+    # 每秒超过约 68 次就会耗尽；36 留了一半余量。0 = 不限（其它系统的默认值）
+    "probe_rps": 36 if sys.platform == "win32" else 0,
     "listener_batch": 800,
+    # 失败节点降频：连败越多重测越稀，免得每轮全价重测上万个早已死透的节点
+    "cold_backoff": 1,
     "tg_pages": 2,
     # 收藏引擎
     "fav_enabled": 1,
     "fav_in_rounds": 3,
     "fav_out_rounds": 3,
     "fav_hard_days": 7,
+    # 进入收藏至少要连通几个目标；0 = 全部目标（原口径）
+    "fav_min_targets": 0,
     # 清理
     "cleanup_dead_days": 14,
     "checks_retention_days": 7,
@@ -178,12 +189,33 @@ DEFAULT_SETTINGS = {
 }
 
 
+_local = threading.local()
+
+
 def conn() -> sqlite3.Connection:
+    """每个线程一条长连接，用完不关。
+
+    之前每次调用都新建连接：WAL 模式下首尾两个连接的建立和关闭会创建再删除
+    -wal / -shm 文件，Windows 上（杀毒软件还要扫一遍）一次 10ms 起步，
+    一个请求开三条连接就白花 30ms；页缓存也随连接丢弃，下次查询又得重读磁盘。
+    所有调用点都是 `with conn() as c:` 成对的事务块（已逐个核对，没有嵌套），
+    连接复用不会改变提交语义。"""
+    c = getattr(_local, "conn", None)
+    if c is not None:
+        try:
+            c.execute("SELECT 1").fetchone()
+            return c
+        except sqlite3.ProgrammingError:      # 被谁关掉了：重建
+            pass
     c = sqlite3.connect(DB, timeout=60)
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA journal_mode=WAL")
     c.execute("PRAGMA busy_timeout=60000")
     c.execute("PRAGMA synchronous=NORMAL")
+    # 32MB 页缓存：一轮要写几万行明细，索引页能留在内存里就不用反复回读磁盘
+    c.execute("PRAGMA cache_size=-32000")
+    c.execute("PRAGMA temp_store=MEMORY")
+    _local.conn = c
     return c
 
 
@@ -193,6 +225,11 @@ def _migrate(c) -> None:
     for name, ddl in (("speed_kbps", "INTEGER"), ("speed_ts", "REAL DEFAULT 0")):
         if name not in cols:
             c.execute(f"ALTER TABLE nodes ADD COLUMN {name} {ddl}")
+    # rounds.stats：一轮的统计快照（各阶段耗时、每目标连通数…）。
+    # 总览页读这一列，不用再去扫 node_checks（500 万行全表扫描要 4 秒）
+    rcols = {r[1] for r in c.execute("PRAGMA table_info(rounds)")}
+    if "stats" not in rcols:
+        c.execute("ALTER TABLE rounds ADD COLUMN stats TEXT DEFAULT ''")
 
 
 def init():

@@ -11,7 +11,8 @@
   surge        Surge / Shadowrocket(Surge 语法)                    → conf
   quantumult   Quantumult X                                        → conf
   loon         Loon                                               → conf
-  shadowrocket Shadowrocket (base64，等价 v2ray)                    → base64
+  shadowrocket Shadowrocket 订阅（base64，等价 v2ray）              → base64
+               另有 to_shadowrocket_json 给导出文件用（备份 JSON，见 export.py）
   trojan       Trojan-Go                                          → 分享链接
 
 过滤条件（filters JSON）：
@@ -24,6 +25,8 @@ import base64
 import json
 import re
 import secrets
+import time
+import uuid
 from typing import Any
 
 import yaml
@@ -199,6 +202,11 @@ def to_shadowrocket(nodes: list[dict]) -> str:
 # ---------------- sing-box ----------------
 def _singbox_outbound(p: dict) -> dict | None:
     t = (p.get("type") or "").lower()
+    net = (p.get("network") or "tcp").lower()
+    if net not in ("tcp", "raw", "ws", "grpc"):
+        # sing-box 没有 xhttp / httpupgrade 这类传输层，硬转 tcp 会产出
+        # 「看着正常但永远连不上」的死节点——与 shadowrocket 备份 JSON 同一原则：跳过
+        return None
     tls = {}
     if p.get("tls") or t in ("trojan", "hysteria2", "hy2", "tuic"):
         tls = {"enabled": True}
@@ -292,8 +300,11 @@ def to_singbox(nodes: list[dict]) -> str:
             {"type": "urltest", "tag": "auto", "outbounds": tags or ["direct"],
              "url": "http://www.gstatic.com/generate_204", "interval": "5m"},
         ] + outbounds + [{"type": "direct", "tag": "direct"}],
-        "route": {"rules": [{"protocol": "dns", "outbound": "direct"}],
-                  "final": "proxy", "auto_detect_interface": True},
+        # 不带任何 route rule：旧写法 {"protocol": "dns", ...} 在 sing-box 1.12+
+        # 直接解析失败（unknown field，新内核一加载就报格式错误，Hiddify / Karing /
+        # NekoBox 全中招），新写法 {"action": "hijack-dns"} 又是 1.11 才引入的，
+        # 两头不讨好。干脆全走 final=proxy，新旧内核都能加载。
+        "route": {"final": "proxy", "auto_detect_interface": True},
     }
     return json.dumps(cfg, ensure_ascii=False, indent=2)
 
@@ -399,6 +410,133 @@ def to_quantumult(nodes: list[dict]) -> str:
     return "\n".join(head + lines + tail)
 
 
+# ---------------- Shadowrocket 原生备份 JSON（导出文件专用） ----------------
+# 字段名的唯一权威依据是 Shadowrocket 自己「导出」的备份 JSON（app 直出样本）。
+# 社区文档只覆盖 .conf，与备份 JSON 是两套字段体系：vless 的 uuid 在 password
+# 里、传输层走 obfs 字段（websocket/grpc）、ws 的 Host 头在 obfsParam、REALITY
+# 是驼峰 publicKey/shortId。凡样本里出现过的字段照抄；样本没有、靠推断补的
+# 字段（flow / allowInsecure / gRPC 的 path）在代码里逐处注明。
+_SR_EMPTY_FIELDS = (
+    "obfsParam", "alpn", "cert", "mode", "mtu", "tlsProfile", "hpkp",
+    "path", "downmbps", "privateKey", "user", "ech", "plugin", "method",
+    "data", "filter", "protoParam", "reserved", "alterId", "upmbps",
+    "keepalive", "dns", "publicKey", "peer", "title", "proto", "password",
+    "shortId", "chain", "ip",
+)
+
+
+def _sr_entry(p: dict, cc: str, now: float) -> dict | None:
+    """单个 mihomo proxy dict → Shadowrocket 备份 JSON 条目。"""
+    t = (p.get("type") or "").lower()
+    if t == "hy2":
+        t = "hysteria2"
+    net = (p.get("network") or "tcp").lower()
+    if net not in ("tcp", "raw", "ws", "grpc"):
+        return None  # xhttp 等 Shadowrocket 没有的传输层，不产出死节点
+
+    e = {k: "" for k in _SR_EMPTY_FIELDS}
+    e.update({
+        "uuid": str(uuid.uuid4()).upper(),   # app 内部条目 id，随机即可
+        "type": t.upper(),
+        "host": str(p.get("server") or ""),
+        "port": str(int(p.get("port") or 0)),
+        "udp": 1,
+        "obfs": "none",
+        "proto": "none",
+        "flag": (cc or "WW").upper(),
+        "created": now, "updated": now, "weight": now, "ping": "",
+    })
+
+    if net == "ws":
+        ws = p.get("ws-opts") or {}
+        e["obfs"] = "websocket"
+        e["path"] = str(ws.get("path") or "")
+        hdrs = ws.get("headers") or {}
+        e["obfsParam"] = str(hdrs.get("Host") or "") if isinstance(hdrs, dict) else ""
+    elif net == "grpc":
+        # gRPC 的 serviceName 在它的分享链接里就走 path 参数
+        # （Xboard 给 Shadowrocket 的下发同理），备份 JSON 沿用这一惯例
+        e["obfs"] = "grpc"
+        e["path"] = str((p.get("grpc-opts") or {}).get("grpc-service-name") or "")
+
+    # tls 只给天生 TLS 的协议恒置 true；vmess/vless/ss 按 dict 原值
+    if t in ("trojan", "hysteria2", "tuic") or p.get("tls"):
+        e["tls"] = True
+    sni = p.get("sni") or p.get("servername") or ""
+    if sni:
+        e["peer"] = sni
+    if p.get("skip-cert-verify") or p.get("insecure"):
+        # 字段名按它的分享链接参数 allowInsecure 推断（样本节点未带此字段）
+        e["allowInsecure"] = 1
+    alpn = p.get("alpn")
+    if isinstance(alpn, list) and alpn:
+        e["alpn"] = ",".join(str(a) for a in alpn)  # JSON 字符串放得下逗号，多值无损
+
+    if t == "vless":
+        e["password"] = p.get("uuid", "")    # vless 的 uuid 在 password 字段（样本证实）
+        e["method"] = "none"
+        ro = p.get("reality-opts") or {}
+        if ro.get("public-key"):
+            e["publicKey"] = ro["public-key"]
+        if ro.get("short-id"):
+            e["shortId"] = ro["short-id"]
+        if p.get("flow"):
+            e["flow"] = p["flow"]            # 字段名推断：样本无流控节点，未见此字段
+    elif t == "vmess":
+        e["password"] = p.get("uuid", "")
+        e["alterId"] = int(p.get("alterId") or 0)
+        e["method"] = p.get("cipher") or "auto"
+    elif t == "trojan":
+        e["password"] = p.get("password", "")
+    elif t == "ss":
+        e["method"] = p.get("cipher") or "none"
+        e["password"] = p.get("password", "")
+        po = p.get("plugin-opts") or {}
+        if po.get("mode"):
+            e["obfs"] = po["mode"]
+            if po.get("host"):
+                e["obfsParam"] = po["host"]
+    elif t == "hysteria2":
+        e["password"] = p.get("password") or p.get("auth") or ""
+        if p.get("obfs"):
+            e["obfs"] = p["obfs"]
+            if p.get("obfs-password"):
+                # hysteria 系的混淆密码在分享链接里就是 obfsParam 参数，沿用
+                e["obfsParam"] = p["obfs-password"]
+    elif t == "tuic":
+        e["password"] = p.get("password", "")
+        if p.get("uuid"):
+            e["user"] = p["uuid"]
+    else:
+        return None
+    return e
+
+
+def to_shadowrocket_json(nodes: list[dict]) -> str:
+    """Shadowrocket 备份 JSON（与 app「导出」完全同格式），导入时选文件即可。
+
+    为什么换掉 .conf：conf 的「编写本地节点」是兼容写法，实测 Shadowrocket
+    的文件导入不认；备份 JSON 是 app 自身导出/还原用的格式，走它自己的
+    解析器。base64 更不行——那只在订阅 URL / 剪贴板路径生效。
+    Shadowrocket 不支持传输层（xhttp / httpupgrade 等）的节点直接跳过，
+    不产出死节点；跳过数由 export.export_count 折算进导出计数。
+    订阅侧的 to_shadowrocket（base64）保持不动：订阅 URL 路径吃的仍是 base64。
+    """
+    now = time.time()
+    out = []
+    used: set = set()
+    for n in nodes:
+        try:
+            p = json.loads(n["proxy_json"])
+        except Exception:
+            continue
+        p["name"] = _display_name(n, used)
+        e = _sr_entry(p, n.get("cc") or "", now)
+        if e:
+            out.append(e)
+    return json.dumps(out, ensure_ascii=False, indent=2)
+
+
 def to_loon(nodes: list[dict]) -> str:
     lines = []
     for p in _proxies(nodes):
@@ -464,14 +602,18 @@ def node_pool(kind: str, filters: dict) -> list[dict]:
     return apply_filters([dict(r) for r in rows], filters)
 
 
-def render(kind: str) -> tuple[str, str, str]:
-    """返回 (body, content_type, filename)"""
+def render(kind: str, fmt: str | None = None) -> tuple[str, str, str]:
+    """返回 (body, content_type, filename)。
+
+    fmt 不传就用这条订阅保存的格式；传了就按它渲染（/sub/<token>?fmt=clash-meta）。
+    这样同一条订阅可以给不同客户端各发一份：手机要 base64、电脑要 Clash YAML，
+    各存各的链接，不用改保存的格式——改了会让别的设备上已经导入的链接跟着变。"""
     with db.conn() as c:
         sub = c.execute("SELECT * FROM subs WHERE kind=?", (kind,)).fetchone()
         if not sub:
             return "# 未知订阅", "text/plain", "sub.txt"
         filters = json.loads(sub["filters"] or "{}")
-        fmt = sub["format"] or "clash"
+        fmt = fmt if fmt in FORMATS else (sub["format"] or "clash")
     nodes = node_pool(kind, filters)
     body = render_body(kind, fmt, filters, nodes)
     ct, ext = FORMAT_META.get(fmt, ("text/plain; charset=utf-8", "txt"))

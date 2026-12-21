@@ -47,14 +47,28 @@ _EXTRA = {
     },
 }
 
+# 导出与订阅对同一格式键的语义分叉：订阅走 URL（Shadowrocket 吃 base64），
+# 导出是文件（Shadowrocket「文件」入口只认 conf，base64 会弹「配置文件
+# 格式不正确」）。只在导出侧覆盖展示元数据与扩展名，subs 本体不动。
+_EXPORT_OVERRIDE = {
+    "shadowrocket": {
+        "clients": "Shadowrocket（原生备份 JSON，与 app「导出」同格式）",
+        "ext": "json",
+        "ctype": "application/json; charset=utf-8",
+    },
+}
+
 
 def format_list() -> list[dict]:
     """给前端用的格式清单：无损包排第一，客户端格式居中，csv 收尾。"""
     out = [dict(key=k, label=_EXTRA[k]["clients"].split('（')[0], **_EXTRA[k])
            for k in ("api-hub-json",)]
     for k in subs.FORMATS:
-        ct, ext = subs.FORMAT_META[k]
-        out.append({"key": k, "clients": subs.FORMAT_CLIENTS.get(k, ""),
+        ov = _EXPORT_OVERRIDE.get(k) or {}
+        ct, ext = ov.get("ctype"), ov.get("ext")
+        if not (ct and ext):
+            ct, ext = subs.FORMAT_META[k]
+        out.append({"key": k, "clients": ov.get("clients") or subs.FORMAT_CLIENTS.get(k, ""),
                     "ext": ext, "ctype": ct})
     out.append(dict(key="csv", **_EXTRA["csv"]))
     return out
@@ -74,6 +88,9 @@ def format_meta(fmt: str) -> tuple[str, str]:
     fmt = normalize_format(fmt)
     if fmt in _EXTRA:
         return _EXTRA[fmt]["ctype"], _EXTRA[fmt]["ext"]
+    ov = _EXPORT_OVERRIDE.get(fmt)
+    if ov:
+        return ov["ctype"], ov["ext"]
     return subs.FORMAT_META.get(fmt, ("text/plain; charset=utf-8", "txt"))
 
 
@@ -103,8 +120,12 @@ def node_where(alive: str = "", fav: str = "", cc: str = "", type: str = "",
         where.append("type=?")
         args.append(str(type))
     if target:
-        where.append("CAST(per_target AS TEXT) LIKE ?")
-        args.append(f'%"{int(target)}": {{"ok": 1%')
+        # 按目标连通筛选。旧写法是 CAST(per_target AS TEXT) LIKE '%"3": {"ok": 1%'，
+        # 依赖 JSON 冒号后面有空格；引擎改写紧凑 JSON 之后会一条都匹配不上。
+        # 换成精确的 json_extract，per_target 为空串的行跳过。
+        where.append("CASE WHEN per_target='' THEN 0 "
+                     "ELSE json_extract(per_target, '$.' || ? || '.ok') END = 1")
+        args.append(str(int(target)))
     if q:
         where.append("(name LIKE ? OR server LIKE ?)")
         args += [f"%{q}%", f"%{q}%"]
@@ -229,7 +250,34 @@ def render(fmt: str, nodes: list[dict], scope: str = "nodes") -> tuple[str, str,
     if fmt == "csv":
         # 加 BOM：否则 Excel 打开中文列名是乱码
         return "\ufeff" + to_csv(nodes), ct, fname
+    if fmt == "shadowrocket":
+        # 导出是「文件」：Shadowrocket 的文件导入只认它自己的备份 JSON
+        # （conf / base64 实测都不认），订阅侧仍是 base64
+        return subs.to_shadowrocket_json(nodes), ct, fname
     return subs.render_body(scope, fmt, {}, nodes), ct, fname
+
+
+def export_count(fmt: str, nodes: list[dict], body: str) -> int:
+    """导出事件与 X-Export-Count 的统一口径。
+
+    shadowrocket 备份 JSON 与 singbox 会跳过客户端不支持传输层的节点（xhttp 等），
+    按文件里实际节点数算，避免「预览 67、文件 63」这种口径漂移——
+    数量对不上用户就不敢用了。其余格式节点数即文件内容数。
+    """
+    if fmt == "shadowrocket":
+        try:
+            doc = json.loads(body)
+            return len(doc) if isinstance(doc, list) else len(nodes)
+        except Exception:
+            return len(nodes)
+    if fmt == "singbox":
+        try:
+            doc = json.loads(body)
+            return sum(1 for o in doc.get("outbounds", [])
+                       if o.get("type") not in ("selector", "urltest", "direct"))
+        except Exception:
+            return len(nodes)
+    return len(nodes)
 
 
 # ---------------- 导入解析 ----------------
@@ -382,12 +430,235 @@ def _parse_yaml(text: str) -> list[dict]:
     return []
 
 
+def _parse_srjson(text: str) -> list[dict]:
+    """Shadowrocket 备份 JSON → proxy dict（app 自己「导出」的同构格式）。
+
+    字段体系与 mihomo 不同：vless 的 uuid 在 password、传输层在 obfs 字段、
+    ws 的 Host 头在 obfsParam、REALITY 是驼峰 publicKey/shortId。
+    顺带能吃别人从 Shadowrocket 里导出的备份文件（含 Subscribe 条目，
+    按 host 缺失过滤掉）。
+    """
+    try:
+        doc = json.loads(text)
+    except Exception:
+        return []
+    if isinstance(doc, dict):
+        doc = doc.get("data")   # 有的备份会包一层
+    if not isinstance(doc, list):
+        return []
+    out = []
+    for it in doc:
+        if not isinstance(it, dict) or not it.get("host"):
+            continue
+        t = str(it.get("type") or "").lower()
+        t = {"hy2": "hysteria2"}.get(t, t)
+        if t not in ("ss", "ssr", "vmess", "vless", "trojan", "hysteria2", "tuic",
+                     "socks5", "http"):
+            continue
+        p: dict = {"name": str(it.get("title") or t), "type": t,
+                   "server": str(it.get("host") or ""),
+                   "port": parser.clean_port(it.get("port"))}
+        peer = str(it.get("peer") or "")
+        obfs = str(it.get("obfs") or "").lower()
+        insecure = str(it.get("allowInsecure") or "") in ("1", "true") or it.get("allowInsecure") is True
+        # tls 只给 vmess/vless/ss 写：trojan / hysteria2 / tuic 天生 TLS，
+        # 写了会凭空改变指纹，与 _singbox_to_proxy 同一取舍
+        if t in ("vmess", "vless", "ss") and it.get("tls"):
+            p["tls"] = True
+        if t == "vless":
+            p["uuid"] = str(it.get("password") or "")
+            if it.get("flow"):
+                p["flow"] = str(it["flow"])
+            if peer:
+                p["servername"] = peer
+            if it.get("publicKey"):
+                p["reality-opts"] = {"public-key": str(it["publicKey"]),
+                                     "short-id": str(it.get("shortId") or "")}
+        elif t == "vmess":
+            p["uuid"] = str(it.get("password") or "")
+            p["cipher"] = str(it.get("method") or "auto")
+            try:
+                p["alterId"] = int(it.get("alterId") or 0)
+            except (TypeError, ValueError):
+                p["alterId"] = 0
+            if peer:
+                p["sni"] = peer
+        elif t == "trojan":
+            p["password"] = str(it.get("password") or "")
+            if peer:
+                p["sni"] = peer
+        elif t == "ss":
+            p["cipher"] = str(it.get("method") or "")
+            p["password"] = str(it.get("password") or "")
+        elif t == "hysteria2":
+            p["password"] = str(it.get("password") or "")
+            if peer:
+                p["sni"] = peer
+            if obfs and obfs != "none":
+                p["obfs"] = str(it.get("obfs"))
+                if it.get("obfsParam"):
+                    # hysteria 系的混淆密码在分享链接里就是 obfsParam 参数
+                    p["obfs-password"] = str(it["obfsParam"])
+        elif t == "tuic":
+            p["password"] = str(it.get("password") or "")
+            if it.get("user"):
+                p["uuid"] = str(it["user"])
+            if peer:
+                p["sni"] = peer
+        else:  # socks5 / http
+            if it.get("password"):
+                p["password"] = str(it["password"])
+            if it.get("user"):
+                p["username"] = str(it["user"])
+        if insecure:
+            p["skip-cert-verify"] = True
+        if it.get("alpn"):
+            p["alpn"] = [a for a in str(it["alpn"]).split(",") if a]
+        if obfs == "websocket":
+            p["network"] = "ws"
+            p["ws-opts"] = {"path": str(it.get("path") or ""),
+                            "headers": {"Host": str(it.get("obfsParam"))} if it.get("obfsParam") else {}}
+        elif obfs == "grpc":
+            p["network"] = "grpc"
+            p["grpc-opts"] = {"grpc-service-name": str(it.get("path") or "")}
+        out.append(p)
+    return out
+
+
+def _parse_conf(text: str) -> list[dict]:
+    """Surge / Shadowrocket / Loon 风格 conf 的 [Proxy] 段 → proxy dict。
+
+    主要为自导的 shadowrocket(.conf) 回读服务，顺带能吃别人发来的
+    Surge/Loon conf 里的本地节点。参数名按 Shadowrocket 的字段体系收
+    （peer/sni、allowInsecure/insecure、public-key/pbk 都认），认不出的
+    类型整行跳过——坏行只丢自己，不拖垮整份文件。
+    """
+    out: list[dict] = []
+    in_proxy = False
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if line.startswith("["):
+            in_proxy = line.lower() == "[proxy]"
+            continue
+        if not in_proxy or not line or "=" not in line:
+            continue
+        name, _, rest = line.partition("=")
+        name = name.strip()
+        toks = [t.strip() for t in rest.split(",") if t.strip()]
+        if len(toks) < 3:
+            continue
+        t = toks[0].lower()
+        t = {"hy2": "hysteria2"}.get(t, t)
+        if t not in ("ss", "vmess", "vless", "trojan", "hysteria2", "tuic",
+                     "socks5", "http"):
+            continue
+        kv = {}
+        for tok in toks[3:]:
+            k, _, v = tok.partition("=")
+            if k.strip():
+                kv[k.strip().lower()] = v.strip()
+        peer = kv.get("peer") or kv.get("sni") or ""
+        obfs = (kv.get("obfs") or "").lower()
+        insecure = kv.get("allowinsecure", kv.get("insecure", "")) in ("1", "true")
+        p: dict = {"name": name, "type": t,
+                   "server": toks[1], "port": toks[2]}
+        # tls 字段只给 vmess/vless/ss 写：trojan / hysteria2 / tuic 在 mihomo
+        # 里本来就是 TLS，写入会凭空改变指纹，同一节点变成两条
+        explicit_tls = kv.get("tls") in ("true", "1")
+        if t == "ss":
+            p["cipher"] = kv.get("method") or kv.get("encrypt-method") or ""
+            p["password"] = kv.get("password", "")
+            if explicit_tls:
+                p["tls"] = True
+            if obfs in ("http", "websocket"):
+                p["plugin"] = "obfs-local"
+                p["plugin-opts"] = {"mode": obfs}
+                if kv.get("obfs-host"):
+                    p["plugin-opts"]["host"] = kv["obfs-host"]
+            if insecure:
+                p["skip-cert-verify"] = True
+        elif t == "vmess":
+            p["uuid"] = kv.get("password", "")
+            p["cipher"] = kv.get("method") or "auto"
+            try:
+                p["alterId"] = int(kv.get("alterid") or 0)
+            except ValueError:
+                p["alterId"] = 0
+            if explicit_tls:
+                p["tls"] = True
+            if peer:
+                p["sni"] = peer
+            if insecure:
+                p["skip-cert-verify"] = True
+        elif t == "vless":
+            p["uuid"] = kv.get("username") or kv.get("password") or ""
+            if explicit_tls:
+                p["tls"] = True
+            if kv.get("flow"):
+                p["flow"] = kv["flow"]
+            if peer:
+                p["servername"] = peer
+            pk = kv.get("public-key") or kv.get("pbk")
+            if pk:
+                p["reality-opts"] = {"public-key": pk,
+                                     "short-id": kv.get("short-id") or kv.get("sid") or ""}
+            if insecure:
+                p["skip-cert-verify"] = True
+        elif t == "trojan":
+            p["password"] = kv.get("password", "")
+            if peer:
+                p["sni"] = peer
+            if insecure:
+                p["skip-cert-verify"] = True
+        elif t == "hysteria2":
+            p["password"] = kv.get("auth") or kv.get("password") or ""
+            if peer:
+                p["sni"] = peer
+            if kv.get("obfs"):
+                p["obfs"] = kv["obfs"]
+            if kv.get("obfs-password"):
+                p["obfs-password"] = kv["obfs-password"]
+            if insecure:
+                p["skip-cert-verify"] = True
+        elif t == "tuic":
+            p["password"] = kv.get("password", "")
+            if kv.get("user"):
+                p["uuid"] = kv["user"]
+            if peer:
+                p["sni"] = peer
+        else:  # socks5 / http
+            if kv.get("username"):
+                p["username"] = kv["username"]
+            if kv.get("password"):
+                p["password"] = kv["password"]
+            if explicit_tls or kv.get("tls") in ("true", "1"):
+                p["tls"] = True
+
+        if obfs == "websocket":
+            p["network"] = "ws"
+            p["ws-opts"] = {"path": kv.get("path") or "/",
+                            "headers": {"Host": kv.get("host")} if kv.get("host") else {}}
+        elif obfs == "grpc":
+            p["network"] = "grpc"
+            p["grpc-opts"] = {"grpc-service-name": kv.get("path") or ""}
+        # uTLS 指纹与 alpn 所有 TLS 协议共有；多值 alpn 在 conf 里放不下，
+        # 导出侧只带第一个，这里也只回一个值（见 subs.to_shadowrocket_conf）
+        if kv.get("fp") or kv.get("client-fingerprint"):
+            p["client-fingerprint"] = kv.get("fp") or kv.get("client-fingerprint")
+        if kv.get("alpn"):
+            p["alpn"] = [kv["alpn"]]
+        out.append(p)
+    return out
+
+
 def parse_import(text: str) -> tuple[list[dict], str]:
     """把用户给的一段内容解析成 proxy dict 列表，同时返回识别到的格式名。
 
     支持的形态（按优先级）：
       api-hub-json 节点包 / 任意 JSON（nodes[] 或 proxies[] 或单个 proxy）
+      Shadowrocket 备份 JSON（app 自己「导出」的同构格式）
       Clash / mihomo YAML（proxies 段）
+      Surge / Shadowrocket / Loon conf（[Proxy] 段本地节点）
       分享链接（一行一个，或夹在 csv/yaml 文本里）
       base64 订阅内容
     """
@@ -400,6 +671,10 @@ def parse_import(text: str) -> tuple[list[dict], str]:
     if proxies:
         return proxies, kind
 
+    proxies = _parse_srjson(body)
+    if proxies:
+        return proxies, "shadowrocket-json"
+
     proxies = _parse_singbox(body)
     if proxies:
         return proxies, "singbox"
@@ -407,6 +682,10 @@ def parse_import(text: str) -> tuple[list[dict], str]:
     proxies = _parse_yaml(body)
     if proxies:
         return proxies, "clash"
+
+    proxies = _parse_conf(body)
+    if proxies:
+        return proxies, "shadowrocket-conf"
 
     # 分享链接直接抽：csv 的 link 列、yaml 里的字符串都会被抽到
     uris = parser.URI_RE.findall(body)

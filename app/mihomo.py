@@ -17,6 +17,7 @@ import requests
 import yaml
 
 BIN_HINTS = ("mihomo", "mihomo.exe", "clash-meta", "clash-meta.exe", "clash", "clash.exe")
+READY_TIMEOUT = 30.0     # mihomo 实测 1 秒内起来，30 秒还没起就是卡死了
 
 
 class SafeDumper(yaml.SafeDumper):
@@ -57,10 +58,12 @@ def find_mihomo(hint: str = "") -> str:
 class Mihomo:
     """N 个节点 → N 个独立监听端口。port_for(i) 返回第 i 个节点的代理端口"""
 
-    def __init__(self, proxies: list[dict]):
+    def __init__(self, proxies: list[dict], base_port: int = 0):
         self.proxies = proxies
         self.binary = find_mihomo()
-        self.base_port = random.randint(20000, 52000 - len(proxies) - 2)
+        # 20000–52000 之间随机取一段，避开系统临时端口段（49152 以上），
+        # 也降低两个实例（跑批 + 手动重测）撞端口的概率
+        self.base_port = base_port or random.randint(20000, max(20001, 51000 - len(proxies) - 2))
         self.listeners = [{"name": f"L{i}", "type": "http",
                            "port": self.base_port + i + 1, "proxy": p["name"]}
                           for i, p in enumerate(proxies)]
@@ -74,9 +77,16 @@ class Mihomo:
         }
         self.work = Path(tempfile.mkdtemp(prefix="api-hub-run-"))
         self.ready = False
+        self.startup_s = 0.0
 
     def port_for(self, i: int) -> int:
         return self.base_port + i + 1
+
+    def _ctrl(self, path: str, timeout: float):
+        s = requests.Session()
+        s.trust_env = False
+        s.proxies = {}
+        return s.get(f"http://127.0.0.1:{self.control_port}{path}", timeout=timeout)
 
     def __enter__(self):
         f = self.work / "config.yaml"
@@ -84,21 +94,35 @@ class Mihomo:
         self._log = open(self.work / "mihomo.log", "w", encoding="utf-8", errors="replace")
         if not self.binary:
             raise RuntimeError("未找到 mihomo 可执行文件（bin/mihomo.exe）")
+        t0 = time.perf_counter()
         self.proc = subprocess.Popen([self.binary, "-d", str(self.work), "-f", str(f)],
                                      stdout=self._log, stderr=subprocess.STDOUT)
-        s = requests.Session()
-        s.trust_env = False
-        s.proxies = {}
-        for _ in range(75):
+        # 就绪探测用短超时密集轮询。旧写法每次探测等 7 秒超时，而 Windows 上
+        # 连一个没人监听的端口要 2 秒才返回拒绝，一个实例白白多花 1~2 秒；
+        # 一轮十几个批次就是半分钟。
+        time.sleep(0.3)
+        deadline = t0 + READY_TIMEOUT
+        while time.perf_counter() < deadline:
             if self.proc.poll() is not None:
                 break
             try:
-                if s.get(f"http://127.0.0.1:{self.control_port}/version", timeout=7).status_code == 200:
+                if self._ctrl("/version", 0.6).status_code == 200:
                     self.ready = True
                     break
             except Exception:
-                time.sleep(0.2)
+                time.sleep(0.08)
+        self.startup_s = time.perf_counter() - t0
         return self
+
+    def log_tail(self, n: int = 12) -> str:
+        """读 mihomo 日志尾部（log-level 需为 error 才有解析报错）"""
+        try:
+            f = self.work / "mihomo.log"
+            if f.exists():
+                return "\n".join(f.read_text("utf-8", errors="replace").splitlines()[-n:])
+        except Exception:
+            pass
+        return ""
 
     def __exit__(self, *a):
         try:
