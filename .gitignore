@@ -10,16 +10,14 @@ srv.err.log
 .pid
 *.tmp
 
-# ---- 数据（复制即备份，不进版本库）----
-# bin/mihomo.exe 是核心测活引擎，故意入库（见 README「依赖」章节）
-data/*.db
-data/*.db-shm
-data/*.db-wal
-data/geo_cache.json
-data/ip_cache.json
-data/backups/
-data/logs/
+# ---- 数据（本地运行数据也一并入库）----
+# 2026-12-21：用户要求把 data/ 一并上传 —— subhub.db、缓存、日志、备份都跟踪。
+# data/backups 里 381MB 的清理前整库备份超过 GitHub 100MB 单文件上限，
+# 走 Git LFS（见 .gitattributes），其余照常。
+# *.log 的忽略在下面被 data/logs 的例外规则覆盖
 out/
+!data/logs/
+!data/logs/*.log
 
 # ---- 设计过程产物 ----
 # web/demos/ 是界面方案评审用的临时 demo，正式前端在 web/ui
